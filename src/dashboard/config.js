@@ -1,4 +1,8 @@
 export const CONFIG = {
+  trello: {
+    appKey: import.meta.env.VITE_TRELLO_APP_KEY || '',
+    appName: import.meta.env.VITE_TRELLO_APP_NAME || 'Checklist Progress Rollup'
+  },
   appNameLines: ['Checklist', 'Progress Rollup'],
   navItems: [
     { id: 'overview', label: 'Overview', icon: 'grid' },

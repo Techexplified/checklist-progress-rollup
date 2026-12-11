@@ -1,3 +1,4 @@
+import { initTrello } from '../trello/client.js';
 import { CONFIG } from './config.js';
 import { getOverviewData, openCard } from './data/index.js';
 import {
@@ -163,6 +164,8 @@ function renderOverviewContent({ data, onViewAllIncomplete, onOpenCard }) {
 }
 
 function bootstrap() {
+  initTrello();
+
   const root = document.getElementById('app');
   if (!root) return;
 

@@ -9,6 +9,9 @@ const ALLOWED_XML_NS = [
   'http://www.w3.org/1999/xhtml'
 ];
 
+const ALLOWED_TRELLO_SCRIPT_TAG =
+  '<script src="https://p.trellocdn.com/power-up.min.js"></script>';
+
 function collectFiles(dir, extensions) {
   const results = [];
   let entries;
@@ -37,6 +40,10 @@ function stripAllowedXmlNs(text) {
   return cleaned;
 }
 
+function stripAllowedTrelloScript(html) {
+  return html.split(ALLOWED_TRELLO_SCRIPT_TAG).join('');
+}
+
 function hasInlineScriptTag(html) {
   const scriptTagRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let match;
@@ -50,27 +57,42 @@ function hasInlineScriptTag(html) {
   return false;
 }
 
+function isFile(filePath) {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function scanSourceFiles() {
   const violations = [];
-  const htmlFiles = ['index.html', 'dashboard.html']
-    .map((name) => resolve(ROOT, name))
-    .filter((filePath) => {
-      try {
-        return statSync(filePath).isFile();
-      } catch {
-        return false;
-      }
-    });
-  const srcFiles = collectFiles(resolve(ROOT, 'src'), ['.js', '.mjs', '.css', '.html']);
-  const files = [...htmlFiles, ...srcFiles];
+  const indexHtmlPath = resolve(ROOT, 'index.html');
+  const dashboardHtmlPath = resolve(ROOT, 'dashboard.html');
+  const htmlFiles = [indexHtmlPath, dashboardHtmlPath].filter(isFile);
+  const srcFiles = collectFiles(resolve(ROOT, 'src'), ['.js', '.mjs', '.css', '.html', '.svg']);
+  const iconFiles = collectFiles(resolve(ROOT, 'public/icons'), ['.svg']);
+  const files = [...htmlFiles, ...srcFiles, ...iconFiles];
+
   const iconsPath = resolve(ROOT, 'src/dashboard/icons.js');
+  const connectorClientPath = resolve(ROOT, 'src/connector/client.js');
+  const trelloClientPath = resolve(ROOT, 'src/trello/client.js');
 
   for (const filePath of files) {
     const relPath = relative(ROOT, filePath).replace(/\\/g, '/');
     const raw = readFileSync(filePath, 'utf8');
-    const cleaned = stripAllowedXmlNs(raw);
     const isHtml = filePath.endsWith('.html');
+    const isSvg = filePath.endsWith('.svg');
     const isIcons = filePath === iconsPath;
+    const isConnectorClient = filePath === connectorClientPath;
+    const isTrelloClient = filePath === trelloClientPath;
+    const isAllowedTrelloPage =
+      filePath === indexHtmlPath || filePath === dashboardHtmlPath;
+
+    let cleaned = stripAllowedXmlNs(raw);
+    if (isAllowedTrelloPage) {
+      cleaned = stripAllowedTrelloScript(cleaned);
+    }
 
     const checks = [
       { name: 'console access or aliasing', re: /\bconsole\b|['"`]console['"`]/ },
@@ -81,7 +103,6 @@ function scanSourceFiles() {
       { name: 'document.write', re: /\bdocument\s*\.\s*write(ln)?\b/ },
       { name: 'location.hash usage', re: /\blocation\s*\.\s*hash\b|\bhashchange\b/ },
       { name: 'history.pushState/replaceState', re: /\b(pushState|replaceState)\b/ },
-      { name: 'TrelloPowerUp.iframe() or power-up.min.js', re: /TrelloPowerUp\s*\.\s*iframe|power-up\.min\.js/ },
       { name: 'remote URL (fonts/images/scripts)', re: /https?:\/\//i }
     ];
 
@@ -89,10 +110,27 @@ function scanSourceFiles() {
       checks.push({ name: 'innerHTML outside icons.js', re: /\binnerHTML\b/ });
     }
 
-    if (isHtml) {
+    if (!isConnectorClient) {
+      checks.push({
+        name: 'TrelloPowerUp.initialize outside src/connector/client.js',
+        re: /TrelloPowerUp\s*\.\s*initialize/
+      });
+    }
+
+    if (!isTrelloClient) {
+      checks.push({
+        name: 'TrelloPowerUp.iframe outside src/trello/client.js',
+        re: /TrelloPowerUp\s*\.\s*iframe/
+      });
+    }
+
+    if (isHtml || isSvg) {
       checks.push({ name: 'inline event handler attribute', re: /\son[a-z]+\s*=/i });
       if (hasInlineScriptTag(raw)) {
         violations.push(`${relPath}: inline <script> tag detected`);
+      }
+      if (isSvg && /<script\b/i.test(raw)) {
+        violations.push(`${relPath}: <script> tag detected in SVG`);
       }
     } else {
       checks.push({ name: 'inline event handler in template/string', re: /<[a-z][^>]*\son[a-z]+\s*=/i });
@@ -108,6 +146,16 @@ function scanSourceFiles() {
   return violations;
 }
 
+function extractEntryScriptPaths(html) {
+  const paths = [];
+  const re = /<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"[^>]*>/gi;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    paths.push(match[1].replace(/^\//, ''));
+  }
+  return paths;
+}
+
 function scanDistFiles() {
   const violations = [];
   const distDir = resolve(ROOT, 'dist');
@@ -118,6 +166,22 @@ function scanDistFiles() {
     return violations;
   }
 
+  const requiredFiles = [
+    'dist/index.html',
+    'dist/dashboard.html',
+    'dist/icons/rollup-icon-dark.svg',
+    'dist/icons/rollup-icon-white.svg'
+  ];
+  for (const reqFile of requiredFiles) {
+    if (!isFile(resolve(ROOT, reqFile))) {
+      violations.push(`${reqFile}: required build output is missing`);
+    }
+  }
+
+  const distIndexHtml = resolve(ROOT, 'dist/index.html');
+  const distDashboardHtml = resolve(ROOT, 'dist/dashboard.html');
+  const stubsEnabled = process.env.VITE_ENABLE_STUBS === 'true';
+
   for (const filePath of allFiles) {
     const relPath = relative(ROOT, filePath).replace(/\\/g, '/');
     if (filePath.endsWith('.map')) {
@@ -125,12 +189,20 @@ function scanDistFiles() {
       continue;
     }
 
-    if (!/\.(html|js|mjs|css)$/i.test(filePath)) {
+    if (!/\.(html|js|mjs|css|svg)$/i.test(filePath)) {
       continue;
     }
 
     const raw = readFileSync(filePath, 'utf8');
-    const cleaned = stripAllowedXmlNs(raw);
+    const isHtml = filePath.endsWith('.html');
+    const isSvg = filePath.endsWith('.svg');
+    const isAllowedTrelloPage =
+      filePath === distIndexHtml || filePath === distDashboardHtml;
+
+    let cleaned = stripAllowedXmlNs(raw);
+    if (isAllowedTrelloPage) {
+      cleaned = stripAllowedTrelloScript(cleaned);
+    }
 
     const distChecks = [
       { name: 'console access', re: /\bconsole\s*\.\s*[a-zA-Z_$]+|\bconsole\s*\[/ },
@@ -140,21 +212,51 @@ function scanDistFiles() {
       { name: 'document.write', re: /\bdocument\s*\.\s*write(ln)?\b/ },
       { name: 'location.hash usage', re: /\blocation\s*\.\s*hash\b|\bhashchange\b/ },
       { name: 'history.pushState/replaceState', re: /\b(pushState|replaceState)\b/ },
-      { name: 'TrelloPowerUp.iframe() or power-up.min.js', re: /TrelloPowerUp\s*\.\s*iframe|power-up\.min\.js/ },
-      { name: 'remote URL', re: /https?:\/\//i },
-      { name: 'stub board data leaked into production bundle', re: /Product Board|Integrate payment SDK/ }
+      { name: 'remote URL', re: /https?:\/\//i }
     ];
 
-    if (filePath.endsWith('.html')) {
+    if (!stubsEnabled) {
+      distChecks.push({
+        name: 'stub data leaked into production bundle',
+        re: /Product Board|Integrate payment SDK|Sample data/
+      });
+    }
+
+    if (isHtml || isSvg) {
       distChecks.push({ name: 'inline event handler attribute', re: /\son[a-z]+\s*=/i });
+      distChecks.push({ name: 'TrelloPowerUp call in HTML/SVG', re: /TrelloPowerUp\s*\.\s*(initialize|iframe)/ });
       if (hasInlineScriptTag(raw)) {
         violations.push(`${relPath}: inline <script> tag detected in dist`);
+      }
+      if (isSvg && /<script\b/i.test(raw)) {
+        violations.push(`${relPath}: <script> tag detected in dist SVG`);
       }
     }
 
     for (const check of distChecks) {
       if (check.re.test(cleaned)) {
         violations.push(`${relPath}: forbidden ${check.name}`);
+      }
+    }
+  }
+
+  // Verify connector bundle never includes TrelloPowerUp.iframe and dashboard bundle never includes TrelloPowerUp.initialize
+  if (isFile(distIndexHtml)) {
+    const indexHtml = readFileSync(distIndexHtml, 'utf8');
+    for (const assetRel of extractEntryScriptPaths(indexHtml)) {
+      const assetPath = resolve(distDir, assetRel);
+      if (isFile(assetPath) && /TrelloPowerUp\s*\.\s*iframe/.test(readFileSync(assetPath, 'utf8'))) {
+        violations.push(`dist/${assetRel}: connector bundle must not call TrelloPowerUp.iframe`);
+      }
+    }
+  }
+
+  if (isFile(distDashboardHtml)) {
+    const dashboardHtml = readFileSync(distDashboardHtml, 'utf8');
+    for (const assetRel of extractEntryScriptPaths(dashboardHtml)) {
+      const assetPath = resolve(distDir, assetRel);
+      if (isFile(assetPath) && /TrelloPowerUp\s*\.\s*initialize/.test(readFileSync(assetPath, 'utf8'))) {
+        violations.push(`dist/${assetRel}: dashboard bundle must not call TrelloPowerUp.initialize`);
       }
     }
   }

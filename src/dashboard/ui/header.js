@@ -23,6 +23,13 @@ export function renderHeader({ title, subtitle, boardName, isRefreshing, isLoadi
   const actions = document.createElement('div');
   actions.className = 'header-actions';
 
+  if (import.meta.env.VITE_ENABLE_STUBS === 'true') {
+    const stubChip = document.createElement('span');
+    stubChip.className = 'stub-chip';
+    stubChip.textContent = 'Sample data';
+    actions.appendChild(stubChip);
+  }
+
   if (boardName) {
     const boardBadge = document.createElement('div');
     boardBadge.className = 'board-badge';

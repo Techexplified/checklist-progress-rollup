@@ -1,0 +1,17 @@
+{
+  "name": "checklist-progress-rollup",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node scripts/check-safety.mjs",
+    "build": "vite build",
+    "postbuild": "node scripts/check-safety.mjs --dist",
+    "preview": "vite preview",
+    "test": "node tests/selectors.test.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

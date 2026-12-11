@@ -1,0 +1,59 @@
+import { CONFIG } from '../config.js';
+import { createIcon } from '../icons.js';
+
+export function renderHeader({ title, subtitle, boardName, isRefreshing, isLoading, onRefresh }) {
+  const header = document.createElement('header');
+  header.className = 'dashboard-header';
+
+  const titleGroup = document.createElement('div');
+  titleGroup.className = 'header-title-group';
+
+  const h1 = document.createElement('h1');
+  h1.className = 'header-title';
+  h1.textContent = title;
+  titleGroup.appendChild(h1);
+
+  const sub = document.createElement('p');
+  sub.className = 'header-subtitle';
+  sub.textContent = subtitle;
+  titleGroup.appendChild(sub);
+
+  header.appendChild(titleGroup);
+
+  const actions = document.createElement('div');
+  actions.className = 'header-actions';
+
+  if (boardName) {
+    const boardBadge = document.createElement('div');
+    boardBadge.className = 'board-badge';
+    boardBadge.title = boardName;
+    boardBadge.appendChild(createIcon('board', 'board-badge-icon'));
+
+    const boardLabel = document.createElement('span');
+    boardLabel.className = 'board-badge-name';
+    boardLabel.textContent = boardName;
+    boardBadge.appendChild(boardLabel);
+
+    actions.appendChild(boardBadge);
+  }
+
+  const busy = Boolean(isRefreshing || isLoading);
+  const refreshBtn = document.createElement('button');
+  refreshBtn.type = 'button';
+  refreshBtn.className = busy ? 'refresh-btn is-spinning' : 'refresh-btn';
+  refreshBtn.setAttribute('aria-label', CONFIG.copy.refreshLabel);
+  refreshBtn.title = CONFIG.copy.refreshLabel;
+  refreshBtn.disabled = busy;
+  if (busy) {
+    refreshBtn.setAttribute('aria-busy', 'true');
+  }
+  refreshBtn.appendChild(createIcon('refresh', 'refresh-icon'));
+  refreshBtn.addEventListener('click', () => {
+    onRefresh();
+  });
+
+  actions.appendChild(refreshBtn);
+  header.appendChild(actions);
+
+  return header;
+}

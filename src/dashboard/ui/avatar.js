@@ -4,9 +4,9 @@ function hashMemberId(id) {
   const str = String(id || '');
   let hash = 0;
   for (let i = 0; i < str.length; i += 1) {
-    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    hash += str.charCodeAt(i) * (i + 1);
   }
-  return hash;
+  return hash >>> 0;
 }
 
 function deriveInitials(fullName, providedInitials) {

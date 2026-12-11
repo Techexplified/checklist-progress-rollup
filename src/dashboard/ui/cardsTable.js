@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { createIcon } from '../icons.js';
 import { renderChip } from './chip.js';
+import { formatPercent, formatRatioWithPercent } from './format.js';
 import { renderProgressBar } from './progressBar.js';
 
 export function renderCardsTable({ rows, onOpenCard }) {
@@ -103,7 +104,11 @@ export function renderCardsTable({ rows, onOpenCard }) {
 
     const progressText = document.createElement('span');
     progressText.className = 'table-progress-text';
-    progressText.textContent = `${card.completed} / ${card.total} (${card.percent}%)`;
+    progressText.textContent = formatRatioWithPercent(
+      card.completed,
+      card.total,
+      card.percent
+    );
     progressWrap.appendChild(progressText);
 
     const barWrap = document.createElement('div');
@@ -111,7 +116,7 @@ export function renderCardsTable({ rows, onOpenCard }) {
     barWrap.appendChild(
       renderProgressBar({
         percent: card.percent,
-        label: `${card.name} checklist progress: ${card.percent}%`
+        label: `${card.name} checklist progress: ${formatPercent(card.percent)}`
       })
     );
     progressWrap.appendChild(barWrap);

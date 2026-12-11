@@ -1,5 +1,8 @@
+import { clampPercent, formatPercent } from './format.js';
+
 export function renderProgressBar({ percent, label }) {
-  const clamped = Math.max(0, Math.min(100, Math.round(percent || 0)));
+  const clamped = clampPercent(percent);
+  const safeLabel = label || `Progress: ${formatPercent(clamped)}`;
 
   const track = document.createElement('div');
   track.className = 'progress-track';
@@ -7,7 +10,7 @@ export function renderProgressBar({ percent, label }) {
   track.setAttribute('aria-valuemin', '0');
   track.setAttribute('aria-valuemax', '100');
   track.setAttribute('aria-valuenow', String(clamped));
-  track.setAttribute('aria-label', label);
+  track.setAttribute('aria-label', safeLabel);
 
   const fill = document.createElement('div');
   fill.className = `progress-fill pb-w-${clamped}`;

@@ -70,6 +70,101 @@ const STUB_CARDS = [
   makeCard('card-offline', 'Explore offline cache sync', 'list-backlog', ['mem-dev'], 0, 4)
 ];
 
+function buildManyStubBoard() {
+  const lists = [];
+  for (let i = 0; i < 20; i += 1) {
+    const isLong = i === 1 || i === 4;
+    lists.push({
+      id: `many-list-${i + 1}`,
+      name: isLong
+        ? `Cross-Functional Release Readiness & Verification Stage ${i + 1} (Extended Name)`
+        : `Stage ${i + 1}`,
+      pos: (i + 1) * 100
+    });
+  }
+
+  const members = [];
+  for (let i = 0; i < 30; i += 1) {
+    const isLong = i === 0 || i === 3;
+    const fullName = isLong
+      ? `Alexandria Montgomery-Fitzwilliam-Henderson ${i + 1} (Staff Engineer)`
+      : `Member ${i + 1}`;
+    members.push({
+      id: `many-mem-${i + 1}`,
+      fullName,
+      initials: `M${String(i + 1).slice(-1)}`
+    });
+  }
+
+  const cards = [];
+  for (let i = 0; i < 40; i += 1) {
+    const list = lists[i % lists.length];
+    const memberA = members[i % members.length];
+    const memberB = members[(i + 5) % members.length];
+    const total = 4 + (i % 9);
+    const completed = i % (total + 1);
+    const isLong = i < 4;
+    const cardName = isLong
+      ? `End-to-end multi-region failover validation and observability checklist item #${i + 1}`
+      : `Checklist task card #${i + 1}`;
+
+    cards.push(
+      makeCard(
+        `many-card-${i + 1}`,
+        cardName,
+        list.id,
+        [memberA.id, memberB.id],
+        completed,
+        total
+      )
+    );
+  }
+
+  return {
+    board: {
+      id: 'board-many',
+      name: 'Enterprise Platform Modernization & Multi-Quarter Checklist Rollup Board'
+    },
+    lists,
+    members,
+    cards
+  };
+}
+
+function buildHostileStubBoard() {
+  const imgPayload = '<img src=x ' + 'onerror=' + 'al' + 'ert(1)>';
+  const scriptPayload = '<scr' + 'ipt>' + 'al' + 'ert(1)</scr' + 'ipt>';
+
+  const svgPayload = '<svg ' + 'on' + 'load=void(0)>';
+
+  const lists = [
+    { id: 'hostile-l1', name: `Backlog ${imgPayload}`, pos: 100 },
+    { id: 'hostile-l2', name: `Review ${scriptPayload}`, pos: 200 },
+    { id: 'hostile-l3', name: `Done ${svgPayload}`, pos: 300 }
+  ];
+
+  const members = [
+    { id: 'hostile-m1', fullName: `Ava ${imgPayload}`, initials: 'AV' },
+    { id: 'hostile-m2', fullName: `Ben ${scriptPayload}`, initials: 'BN' }
+  ];
+
+  const cards = [
+    makeCard('hostile-c1', `Fix XSS ${imgPayload}`, 'hostile-l1', ['hostile-m1'], 1, 6),
+    makeCard('hostile-c2', `Audit CSP ${scriptPayload}`, 'hostile-l2', ['hostile-m2'], 2, 5),
+    makeCard('hostile-c3', `Verify escaping <b>bold</b>`, 'hostile-l3', ['hostile-m1'], 4, 4)
+  ];
+
+  return {
+    board: {
+      id: 'board-hostile',
+      name: `Board ${imgPayload} ${scriptPayload}`
+    },
+    lists,
+    members,
+    cards
+  };
+}
+
 function getStubMode() {
   if (typeof window === 'undefined' || !window.location) return '';
   const params = new URLSearchParams(window.location.search);
@@ -90,6 +185,14 @@ export function getOverviewData() {
       members: STUB_MEMBERS,
       cards: []
     });
+  }
+
+  if (mode === 'many') {
+    return Promise.resolve(buildManyStubBoard());
+  }
+
+  if (mode === 'hostile') {
+    return Promise.resolve(buildHostileStubBoard());
   }
 
   return Promise.resolve({

@@ -1,4 +1,5 @@
 import { renderAvatar } from './avatar.js';
+import { formatPercent, formatRatio } from './format.js';
 import { renderProgressBar } from './progressBar.js';
 
 export function renderMemberRow(member) {
@@ -23,9 +24,10 @@ export function renderMemberRow(member) {
 
   row.appendChild(identity);
 
+  const pctText = formatPercent(member.percent);
   const pctEl = document.createElement('span');
   pctEl.className = 'member-pct';
-  pctEl.textContent = `${member.percent}%`;
+  pctEl.textContent = pctText;
   row.appendChild(pctEl);
 
   const barWrap = document.createElement('div');
@@ -33,14 +35,14 @@ export function renderMemberRow(member) {
   barWrap.appendChild(
     renderProgressBar({
       percent: member.percent,
-      label: `${member.fullName} progress: ${member.percent}%`
+      label: `${member.fullName} progress: ${pctText}`
     })
   );
   row.appendChild(barWrap);
 
   const countEl = document.createElement('span');
   countEl.className = 'member-count';
-  countEl.textContent = `${member.completed} / ${member.total}`;
+  countEl.textContent = formatRatio(member.completed, member.total);
   row.appendChild(countEl);
 
   return row;

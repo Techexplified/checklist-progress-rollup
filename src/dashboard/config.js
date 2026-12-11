@@ -55,5 +55,5 @@ export const CONFIG = {
   // CSS class suffixes mapped by list position (index % length), never by list name.
   chipVariants: ['neutral', 'sky', 'lavender', 'mint', 'peach'],
   // CSS class suffixes mapped deterministically from member ID.
-  avatarVariants: ['lavender', 'blue', 'green', 'peach', 'rose']
+  avatarVariants: ['blue', 'green', 'peach', 'lavender']
 };

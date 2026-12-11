@@ -39,6 +39,7 @@ export function renderHeader({ title, subtitle, boardName, isRefreshing, isLoadi
     const boardLabel = document.createElement('span');
     boardLabel.className = 'board-badge-name';
     boardLabel.textContent = boardName;
+    boardLabel.title = boardName;
     boardBadge.appendChild(boardLabel);
 
     actions.appendChild(boardBadge);

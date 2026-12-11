@@ -1,4 +1,5 @@
 import { createIcon } from '../icons.js';
+import { formatCount, formatPercent } from './format.js';
 import { renderProgressBar } from './progressBar.js';
 
 export function renderStatCard({ label, value, icon, variant, progressPercent }) {
@@ -21,7 +22,12 @@ export function renderStatCard({ label, value, icon, variant, progressPercent })
 
   const valueEl = document.createElement('span');
   valueEl.className = 'stat-card-value';
-  valueEl.textContent = String(value);
+  valueEl.textContent =
+    typeof progressPercent === 'number'
+      ? formatPercent(progressPercent)
+      : typeof value === 'number'
+        ? formatCount(value)
+        : String(value ?? '0');
   textWrap.appendChild(valueEl);
 
   top.appendChild(textWrap);
@@ -33,7 +39,7 @@ export function renderStatCard({ label, value, icon, variant, progressPercent })
     barWrap.appendChild(
       renderProgressBar({
         percent: progressPercent,
-        label: `${label}: ${progressPercent}%`
+        label: `${label}: ${formatPercent(progressPercent)}`
       })
     );
     card.appendChild(barWrap);

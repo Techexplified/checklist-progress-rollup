@@ -1,20 +1,36 @@
 import { CONFIG } from '../config.js';
 import { createIcon } from '../icons.js';
 
-export function renderLoadingState() {
+export function renderLoadingState(view = 'overview') {
   const container = document.createElement('div');
   container.className = 'skeleton-dashboard';
   container.setAttribute('aria-busy', 'true');
   container.setAttribute('aria-label', 'Loading checklist progress');
 
   const statsGrid = document.createElement('div');
-  statsGrid.className = 'stats-grid';
+  statsGrid.className =
+    view === 'overview' ? 'stats-grid' : 'stats-grid stats-grid--equal';
   for (let i = 0; i < 4; i += 1) {
     const sk = document.createElement('div');
     sk.className = 'skeleton-card';
     statsGrid.appendChild(sk);
   }
   container.appendChild(statsGrid);
+
+  if (view === 'by-member' || view === 'incomplete-work') {
+    const toolbarSk = document.createElement('div');
+    toolbarSk.className = 'skeleton-toolbar';
+    container.appendChild(toolbarSk);
+
+    const tableSk = document.createElement('div');
+    tableSk.className = 'skeleton-panel skeleton-panel--table';
+    container.appendChild(tableSk);
+
+    const insightsSk = document.createElement('div');
+    insightsSk.className = 'skeleton-panel skeleton-panel--insights';
+    container.appendChild(insightsSk);
+    return container;
+  }
 
   const midGrid = document.createElement('div');
   midGrid.className = 'mid-panels-grid';
@@ -32,21 +48,69 @@ export function renderLoadingState() {
   return container;
 }
 
-export function renderEmptyState() {
+export function renderEmptyState({
+  icon = 'clipboardCheck',
+  title = CONFIG.copy.emptyTitle,
+  description = CONFIG.copy.emptyDescription
+} = {}) {
   const box = document.createElement('section');
   box.className = 'state-panel';
 
-  box.appendChild(createIcon('clipboardCheck', 'state-icon state-icon--muted'));
+  box.appendChild(createIcon(icon, 'state-icon state-icon--muted'));
 
-  const title = document.createElement('h2');
-  title.className = 'state-title';
-  title.textContent = CONFIG.copy.emptyTitle;
-  box.appendChild(title);
+  const titleEl = document.createElement('h2');
+  titleEl.className = 'state-title';
+  titleEl.textContent = title;
+  box.appendChild(titleEl);
 
   const desc = document.createElement('p');
   desc.className = 'state-desc';
-  desc.textContent = CONFIG.copy.emptyDescription;
+  desc.textContent = description;
   box.appendChild(desc);
+
+  return box;
+}
+
+export function renderNoMembersState() {
+  return renderEmptyState({
+    icon: 'users',
+    title: CONFIG.copy.noMembersTitle,
+    description: CONFIG.copy.noMembersDescription
+  });
+}
+
+export function renderAllCompleteState() {
+  return renderEmptyState({
+    icon: 'checkCircle',
+    title: CONFIG.copy.allCompleteTitle,
+    description: CONFIG.copy.allCompleteDescription
+  });
+}
+
+export function renderFilteredEmptyState({ onClear }) {
+  const box = document.createElement('section');
+  box.className = 'state-panel';
+
+  box.appendChild(createIcon('search', 'state-icon state-icon--muted'));
+
+  const titleEl = document.createElement('h2');
+  titleEl.className = 'state-title';
+  titleEl.textContent = CONFIG.copy.filteredEmptyTitle;
+  box.appendChild(titleEl);
+
+  const desc = document.createElement('p');
+  desc.className = 'state-desc';
+  desc.textContent = CONFIG.copy.filteredEmptyDescription;
+  box.appendChild(desc);
+
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'clear-filters-btn';
+  clearBtn.textContent = CONFIG.copy.clearFiltersLabel;
+  clearBtn.addEventListener('click', () => {
+    onClear();
+  });
+  box.appendChild(clearBtn);
 
   return box;
 }

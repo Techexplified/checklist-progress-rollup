@@ -1,17 +1,32 @@
 import { CONFIG } from '../config.js';
 import { createIcon } from '../icons.js';
 
-export function renderHeader({ title, subtitle, boardName, isRefreshing, isLoading, onRefresh }) {
+export function renderHeader({
+  title,
+  subtitle,
+  titleIcon,
+  boardName,
+  isRefreshing,
+  isLoading,
+  onRefresh
+}) {
   const header = document.createElement('header');
   header.className = 'dashboard-header';
 
   const titleGroup = document.createElement('div');
   titleGroup.className = 'header-title-group';
 
+  const titleRow = document.createElement('div');
+  titleRow.className = 'header-title-row';
+  if (titleIcon) {
+    titleRow.appendChild(createIcon(titleIcon, 'header-title-icon'));
+  }
+
   const h1 = document.createElement('h1');
   h1.className = 'header-title';
   h1.textContent = title;
-  titleGroup.appendChild(h1);
+  titleRow.appendChild(h1);
+  titleGroup.appendChild(titleRow);
 
   const sub = document.createElement('p');
   sub.className = 'header-subtitle';

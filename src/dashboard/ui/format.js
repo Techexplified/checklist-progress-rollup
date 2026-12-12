@@ -21,3 +21,16 @@ export function formatRatio(completed, total) {
 export function formatRatioWithPercent(completed, total, percent) {
   return `${formatRatio(completed, total)} (${formatPercent(percent)})`;
 }
+
+export function pluralWord(count, singular, plural) {
+  return Number(count) === 1 ? singular : plural;
+}
+
+export function formatTemplate(template, vars = {}) {
+  return String(template || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) => {
+    if (Object.prototype.hasOwnProperty.call(vars, key)) {
+      return String(vars[key]);
+    }
+    return match;
+  });
+}

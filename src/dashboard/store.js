@@ -1,5 +1,23 @@
 import { CONFIG } from './config.js';
 
+function createDefaultMemberFilters() {
+  return {
+    search: '',
+    sort: CONFIG.defaultMemberSort,
+    page: 1
+  };
+}
+
+function createDefaultIncompleteFilters() {
+  return {
+    search: '',
+    listId: '',
+    memberId: '',
+    sort: CONFIG.defaultIncompleteSort,
+    page: 1
+  };
+}
+
 export function createStore(initialState = {}) {
   let state = {
     view: CONFIG.defaultView,
@@ -9,6 +27,8 @@ export function createStore(initialState = {}) {
     errorMessage: '',
     announcement: '',
     requestId: 0,
+    memberFilters: createDefaultMemberFilters(),
+    incompleteFilters: createDefaultIncompleteFilters(),
     ...initialState
   };
 
@@ -43,11 +63,62 @@ export function createStore(initialState = {}) {
     return nextId;
   }
 
+  function setMemberFilters(patch, { announcement = '' } = {}) {
+    const hasExplicitPage = Object.prototype.hasOwnProperty.call(patch, 'page');
+    setState({
+      memberFilters: {
+        ...state.memberFilters,
+        ...patch,
+        page: hasExplicitPage ? patch.page : 1
+      },
+      ...(announcement ? { announcement } : {})
+    });
+  }
+
+  function resetMemberFilters() {
+    setState({
+      memberFilters: createDefaultMemberFilters()
+    });
+  }
+
+  function setIncompleteFilters(patch, { announcement = '' } = {}) {
+    const hasExplicitPage = Object.prototype.hasOwnProperty.call(patch, 'page');
+    setState({
+      incompleteFilters: {
+        ...state.incompleteFilters,
+        ...patch,
+        page: hasExplicitPage ? patch.page : 1
+      },
+      ...(announcement ? { announcement } : {})
+    });
+  }
+
+  function resetIncompleteFilters() {
+    setState({
+      incompleteFilters: createDefaultIncompleteFilters()
+    });
+  }
+
+  function drillDownToMemberIncomplete(memberId) {
+    setState({
+      view: 'incomplete-work',
+      incompleteFilters: {
+        ...createDefaultIncompleteFilters(),
+        memberId: memberId || ''
+      }
+    });
+  }
+
   return {
     getState,
     setState,
     subscribe,
     setView,
-    nextRequestId
+    nextRequestId,
+    setMemberFilters,
+    resetMemberFilters,
+    setIncompleteFilters,
+    resetIncompleteFilters,
+    drillDownToMemberIncomplete
   };
 }

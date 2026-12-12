@@ -29,8 +29,7 @@ const STUB_LISTS = [
   { id: 'list-todo', name: 'To Do', pos: 100 },
   { id: 'list-in-progress', name: 'In Progress', pos: 200 },
   { id: 'list-review', name: 'Review', pos: 300 },
-  { id: 'list-done', name: 'Done', pos: 400 },
-  { id: 'list-backlog', name: 'Backlog', pos: 500 }
+  { id: 'list-done', name: 'Done', pos: 400 }
 ];
 
 const STUB_MEMBERS = [
@@ -40,34 +39,56 @@ const STUB_MEMBERS = [
   { id: 'mem-dev', fullName: 'Dev', initials: 'DT' }
 ];
 
-// Totals: 124 items, 78 completed, 46 remaining, 63% overall.
-// Lists: To Do 8/28, In Progress 26/40, Review 18/26, Done 26/26, Backlog 0/4.
-// Members: Sparsh 24/30 (80%), Akash 18/29 (62%), Rima 14/25 (56%), Dev 12/24 (50%).
+// Default stub reconciled across Overview, By Member, and Incomplete Work:
+// - Board totals: 124 items, 78 completed, 46 remaining, 63% overall.
+// - Lists: To Do 8/20 (40%), In Progress 26/43 (60%), Review 18/35 (51%), Done 26/26 (100%).
+// - Incomplete cards: 40/86 items (46 remaining) across 17 cards (5 required + 12 x 1-remaining).
+// - Members (0 shared cards): Sparsh 24/30 (10 cards), Akash 18/29 (9), Rima 14/25 (8), Dev 12/24 (7).
+//   Assigned total = 108 items across 34 cards; Unassigned = 16 items (6 remaining).
 const STUB_CARDS = [
-  // To Do (8/28)
+  // To Do (8/20, 12 remaining across 5 incomplete cards)
   makeCard('card-release', 'Release to production', 'list-todo', ['mem-dev'], 0, 8),
-  makeCard('card-alerts', 'Set up staging alerts', 'list-todo', [], 4, 10),
-  makeCard('card-webhooks', 'Finalize webhook retries', 'list-todo', ['mem-sparsh'], 4, 10),
+  makeCard('card-alerts', 'Set up staging alerts', 'list-todo', [], 5, 6),
+  makeCard('card-env-audit', 'Verify production env keys', 'list-todo', ['mem-dev'], 1, 2),
+  makeCard('card-rollback', 'Draft rollback runbook', 'list-todo', ['mem-dev'], 1, 2),
+  makeCard('card-smoke-plan', 'Prepare smoke test matrix', 'list-todo', ['mem-dev'], 1, 2),
 
-  // In Progress (26/40)
+  // In Progress (26/43, 17 remaining across 6 incomplete + 4 complete cards)
   makeCard('card-payment', 'Integrate payment SDK', 'list-in-progress', ['mem-akash'], 2, 10),
-  makeCard('card-oauth', 'Implement OAuth token refresh', 'list-in-progress', ['mem-akash'], 3, 6),
-  makeCard('card-billing', 'Update billing invoices UI', 'list-in-progress', ['mem-rima'], 3, 6),
-  makeCard('card-search', 'Migrate card search index', 'list-in-progress', ['mem-sparsh'], 10, 10),
-  makeCard('card-cache', 'Refactor list state cache', 'list-in-progress', ['mem-dev'], 8, 8),
+  makeCard('card-docs', 'Update user documentation', 'list-in-progress', ['mem-sparsh'], 3, 8),
+  makeCard('card-webhooks', 'Finalize webhook retries', 'list-in-progress', ['mem-sparsh'], 7, 8),
+  makeCard('card-oauth', 'Implement OAuth token refresh', 'list-in-progress', ['mem-akash'], 2, 3),
+  makeCard('card-billing', 'Update billing invoices UI', 'list-in-progress', ['mem-akash'], 2, 3),
+  makeCard('card-rate-limit', 'Add API rate limit guard', 'list-in-progress', ['mem-dev'], 1, 2),
+  makeCard('card-cache', 'Refactor list state cache', 'list-in-progress', ['mem-dev'], 4, 4),
+  makeCard('card-search-idx', 'Migrate card search index', 'list-in-progress', ['mem-akash'], 2, 2),
+  makeCard('card-session', 'Harden session token storage', 'list-in-progress', ['mem-akash'], 2, 2),
+  makeCard('card-loading', 'Polish skeleton placeholders', 'list-in-progress', ['mem-rima'], 1, 1),
 
-  // Review (18/26)
+  // Review (18/35, 17 remaining across 6 incomplete + 2 complete cards)
   makeCard('card-qa', 'QA regression testing', 'list-review', ['mem-rima'], 4, 12),
-  makeCard('card-security', 'Security headers audit', 'list-review', ['mem-sparsh'], 10, 10),
-  makeCard('card-a11y', 'Accessibility keyboard pass', 'list-review', ['mem-dev'], 4, 4),
+  makeCard('card-ui-fixes', 'UI feedback fixes', 'list-review', [], 5, 10),
+  makeCard('card-a11y', 'Accessibility keyboard pass', 'list-review', ['mem-akash'], 2, 3),
+  makeCard('card-telemetry', 'Audit error boundary states', 'list-review', ['mem-rima'], 2, 3),
+  makeCard('card-mobile', 'Test narrow modal breakpoints', 'list-review', ['mem-rima'], 1, 2),
+  makeCard('card-contrast', 'Verify badge color contrast', 'list-review', ['mem-rima'], 1, 2),
+  makeCard('card-csp-headers', 'Review CSP response headers', 'list-review', ['mem-akash'], 2, 2),
+  makeCard('card-empty-states', 'Check empty board messaging', 'list-review', ['mem-rima'], 1, 1),
 
-  // Done (26/26)
-  makeCard('card-layout', 'Design dashboard layout', 'list-done', ['mem-akash'], 13, 13),
-  makeCard('card-tests', 'Write selector unit tests', 'list-done', ['mem-rima'], 7, 7),
-  makeCard('card-ci', 'Configure CI build pipeline', 'list-done', [], 6, 6),
-
-  // Backlog (0/4)
-  makeCard('card-offline', 'Explore offline cache sync', 'list-backlog', ['mem-dev'], 0, 4)
+  // Done (26/26, 0 remaining across 13 complete cards)
+  makeCard('card-layout', 'Design dashboard layout', 'list-done', ['mem-dev'], 4, 4),
+  makeCard('card-tests', 'Write selector unit tests', 'list-done', ['mem-akash'], 2, 2),
+  makeCard('card-ci', 'Configure CI build pipeline', 'list-done', ['mem-akash'], 2, 2),
+  makeCard('card-icons', 'Build monochrome SVG icons', 'list-done', ['mem-rima'], 2, 2),
+  makeCard('card-store', 'Implement state store module', 'list-done', ['mem-rima'], 2, 2),
+  makeCard('card-security', 'Security headers audit', 'list-done', ['mem-sparsh'], 2, 2),
+  makeCard('card-connector', 'Wire board button connector', 'list-done', ['mem-sparsh'], 2, 2),
+  makeCard('card-modal', 'Configure Trello modal sizing', 'list-done', ['mem-sparsh'], 2, 2),
+  makeCard('card-safety', 'Add prebuild safety checks', 'list-done', ['mem-sparsh'], 2, 2),
+  makeCard('card-dist-scan', 'Verify dist bundle scan', 'list-done', ['mem-sparsh'], 2, 2),
+  makeCard('card-avatars', 'Set up deterministic avatars', 'list-done', ['mem-sparsh'], 2, 2),
+  makeCard('card-chips', 'Add position-based list chips', 'list-done', ['mem-sparsh'], 1, 1),
+  makeCard('card-env', 'Document Vite env variables', 'list-done', ['mem-sparsh'], 1, 1)
 ];
 
 function buildManyStubBoard() {
@@ -88,7 +109,7 @@ function buildManyStubBoard() {
     const isLong = i === 0 || i === 3;
     const fullName = isLong
       ? `Alexandria Montgomery-Fitzwilliam-Henderson ${i + 1} (Staff Engineer)`
-      : `Member ${i + 1}`;
+      : `Member ${String(i + 1).padStart(2, '0')}`;
     members.push({
       id: `many-mem-${i + 1}`,
       fullName,
@@ -96,13 +117,14 @@ function buildManyStubBoard() {
     });
   }
 
+  // Ensure 40 incomplete cards so paging exercises multiple pages (pageSize = 10).
   const cards = [];
   for (let i = 0; i < 40; i += 1) {
     const list = lists[i % lists.length];
     const memberA = members[i % members.length];
     const memberB = members[(i + 5) % members.length];
     const total = 4 + (i % 9);
-    const completed = i % (total + 1);
+    const completed = i % total; // strictly < total so all 40 cards have >= 1 incomplete item
     const isLong = i < 4;
     const cardName = isLong
       ? `End-to-end multi-region failover validation and observability checklist item #${i + 1}`
@@ -134,7 +156,6 @@ function buildManyStubBoard() {
 function buildHostileStubBoard() {
   const imgPayload = '<img src=x ' + 'onerror=' + 'al' + 'ert(1)>';
   const scriptPayload = '<scr' + 'ipt>' + 'al' + 'ert(1)</scr' + 'ipt>';
-
   const svgPayload = '<svg ' + 'on' + 'load=void(0)>';
 
   const lists = [
@@ -162,6 +183,32 @@ function buildHostileStubBoard() {
     lists,
     members,
     cards
+  };
+}
+
+function buildNoMembersStubBoard() {
+  return {
+    board: { id: 'board-nomembers', name: 'Unassigned Work Board' },
+    lists: STUB_LISTS,
+    members: [],
+    cards: [
+      makeCard('nm-c1', 'Triage incoming support queue', 'list-todo', [], 1, 5),
+      makeCard('nm-c2', 'Archive stale branches', 'list-done', [], 3, 3)
+    ]
+  };
+}
+
+function buildAllDoneStubBoard() {
+  return {
+    board: { id: 'board-alldone', name: 'Shipped Release Board' },
+    lists: STUB_LISTS,
+    members: STUB_MEMBERS,
+    cards: [
+      makeCard('ad-c1', 'Deploy v1.0 release', 'list-done', ['mem-sparsh'], 8, 8),
+      makeCard('ad-c2', 'Verify monitoring alerts', 'list-done', ['mem-akash'], 5, 5),
+      makeCard('ad-c3', 'Send release notes', 'list-done', ['mem-rima'], 4, 4),
+      makeCard('ad-c4', 'Close milestone sprint', 'list-done', ['mem-dev'], 3, 3)
+    ]
   };
 }
 
@@ -193,6 +240,14 @@ export function getOverviewData() {
 
   if (mode === 'hostile') {
     return Promise.resolve(buildHostileStubBoard());
+  }
+
+  if (mode === 'nomembers') {
+    return Promise.resolve(buildNoMembersStubBoard());
+  }
+
+  if (mode === 'alldone') {
+    return Promise.resolve(buildAllDoneStubBoard());
   }
 
   return Promise.resolve({

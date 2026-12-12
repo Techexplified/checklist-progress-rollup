@@ -1,14 +1,23 @@
 import { CONFIG } from '../config.js';
 import { createIcon } from '../icons.js';
 import { renderChip } from './chip.js';
-import { formatPercent, formatRatioWithPercent } from './format.js';
+import {
+  formatCount,
+  formatPercent,
+  formatRatioWithPercent,
+  pluralWord
+} from './format.js';
 import { renderProgressBar } from './progressBar.js';
 
-export function renderCardsTable({ rows, onOpenCard }) {
+export function renderCardsTable({
+  rows,
+  columns = CONFIG.tableColumns.overviewCards,
+  onOpenCard
+}) {
   if (rows.length === 0) {
     const emptyNote = document.createElement('p');
     emptyNote.className = 'panel-empty-note';
-    emptyNote.textContent = 'All checklist items across open cards are complete.';
+    emptyNote.textContent = CONFIG.copy.allCompleteTitle;
     return emptyNote;
   }
 
@@ -21,29 +30,25 @@ export function renderCardsTable({ rows, onOpenCard }) {
   const thead = document.createElement('thead');
   const headRow = document.createElement('tr');
 
-  const thCard = document.createElement('th');
-  thCard.scope = 'col';
-  thCard.textContent = CONFIG.copy.tableColCard;
-  headRow.appendChild(thCard);
+  for (const col of columns) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    const classes = [`col-${col.key}`];
+    if (col.priority > 1) {
+      classes.push('col-priority-low');
+    }
+    th.className = classes.join(' ');
 
-  const thList = document.createElement('th');
-  thList.scope = 'col';
-  thList.className = 'col-list-desktop';
-  thList.textContent = CONFIG.copy.tableColList;
-  headRow.appendChild(thList);
-
-  const thProgress = document.createElement('th');
-  thProgress.scope = 'col';
-  thProgress.textContent = CONFIG.copy.tableColProgress;
-  headRow.appendChild(thProgress);
-
-  const thAction = document.createElement('th');
-  thAction.scope = 'col';
-  const srAction = document.createElement('span');
-  srAction.className = 'sr-only';
-  srAction.textContent = CONFIG.copy.tableColAction;
-  thAction.appendChild(srAction);
-  headRow.appendChild(thAction);
+    if (col.srOnly) {
+      const srSpan = document.createElement('span');
+      srSpan.className = 'sr-only';
+      srSpan.textContent = col.label;
+      th.appendChild(srSpan);
+    } else {
+      th.textContent = col.label;
+    }
+    headRow.appendChild(th);
+  }
 
   thead.appendChild(headRow);
   table.appendChild(thead);
@@ -53,99 +58,102 @@ export function renderCardsTable({ rows, onOpenCard }) {
   for (const card of rows) {
     const tr = document.createElement('tr');
 
-    // Card cell (includes mobile list chip underneath)
-    const tdCard = document.createElement('td');
-    tdCard.className = 'cell-card';
+    for (const col of columns) {
+      const td = document.createElement('td');
+      const classes = [`cell-${col.key}`];
+      if (col.priority > 1) {
+        classes.push('col-priority-low');
+      }
+      td.className = classes.join(' ');
 
-    const cardMain = document.createElement('div');
-    cardMain.className = 'card-cell-main';
-    cardMain.appendChild(createIcon('card', 'card-row-icon'));
+      if (col.key === 'card') {
+        const cardMain = document.createElement('div');
+        cardMain.className = 'card-cell-main';
+        cardMain.appendChild(createIcon('card', 'card-row-icon'));
 
-    const cardInfo = document.createElement('div');
-    cardInfo.className = 'card-cell-info';
+        const cardInfo = document.createElement('div');
+        cardInfo.className = 'card-cell-info';
 
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'card-name';
-    nameSpan.textContent = card.name;
-    nameSpan.title = card.name;
-    cardInfo.appendChild(nameSpan);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'card-name';
+        nameSpan.textContent = card.name;
+        nameSpan.title = card.name;
+        cardInfo.appendChild(nameSpan);
 
-    const mobileChipWrap = document.createElement('div');
-    mobileChipWrap.className = 'card-mobile-chip';
-    mobileChipWrap.appendChild(
-      renderChip({
-        text: card.listName,
-        listIndex: card.listIndex
-      })
-    );
-    cardInfo.appendChild(mobileChipWrap);
+        const mobileChipWrap = document.createElement('div');
+        mobileChipWrap.className = 'card-mobile-chip';
+        mobileChipWrap.appendChild(
+          renderChip({
+            text: card.listName,
+            listIndex: card.listIndex
+          })
+        );
+        cardInfo.appendChild(mobileChipWrap);
 
-    cardMain.appendChild(cardInfo);
-    tdCard.appendChild(cardMain);
-    tr.appendChild(tdCard);
+        cardMain.appendChild(cardInfo);
+        td.appendChild(cardMain);
+      } else if (col.key === 'list') {
+        td.appendChild(
+          renderChip({
+            text: card.listName,
+            listIndex: card.listIndex
+          })
+        );
+      } else if (col.key === 'progress') {
+        const progressWrap = document.createElement('div');
+        progressWrap.className = 'table-progress-wrap';
 
-    // Desktop List column
-    const tdList = document.createElement('td');
-    tdList.className = 'cell-list col-list-desktop';
-    tdList.appendChild(
-      renderChip({
-        text: card.listName,
-        listIndex: card.listIndex
-      })
-    );
-    tr.appendChild(tdList);
+        const progressText = document.createElement('span');
+        progressText.className = 'table-progress-text';
+        progressText.textContent = formatRatioWithPercent(
+          card.completed,
+          card.total,
+          card.percent
+        );
+        progressWrap.appendChild(progressText);
 
-    // Checklist Progress column
-    const tdProgress = document.createElement('td');
-    tdProgress.className = 'cell-progress';
+        const barWrap = document.createElement('div');
+        barWrap.className = 'table-progress-bar';
+        barWrap.appendChild(
+          renderProgressBar({
+            percent: card.percent,
+            label: `${card.name} checklist progress: ${formatPercent(card.percent)}`
+          })
+        );
+        progressWrap.appendChild(barWrap);
 
-    const progressWrap = document.createElement('div');
-    progressWrap.className = 'table-progress-wrap';
+        td.appendChild(progressWrap);
+      } else if (col.key === 'remaining') {
+        const remainingCount = card.remaining ?? card.incomplete ?? 0;
+        const pill = document.createElement('span');
+        pill.className = 'remaining-pill';
+        pill.textContent = formatCount(remainingCount);
+        const itemWord = pluralWord(remainingCount, 'item', 'items');
+        pill.setAttribute('aria-label', `${formatCount(remainingCount)} ${itemWord} remaining`);
+        pill.title = `${formatCount(remainingCount)} ${itemWord} remaining`;
+        td.appendChild(pill);
+      } else if (col.key === 'action') {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'open-trello-btn';
+        openBtn.setAttribute('aria-label', `${CONFIG.copy.openInTrelloLabel}: ${card.name}`);
+        openBtn.title = CONFIG.copy.openInTrelloLabel;
+        openBtn.appendChild(createIcon('externalLink', 'open-trello-icon'));
 
-    const progressText = document.createElement('span');
-    progressText.className = 'table-progress-text';
-    progressText.textContent = formatRatioWithPercent(
-      card.completed,
-      card.total,
-      card.percent
-    );
-    progressWrap.appendChild(progressText);
+        const btnLabel = document.createElement('span');
+        btnLabel.className = 'open-trello-label';
+        btnLabel.textContent = CONFIG.copy.openInTrelloLabel;
+        openBtn.appendChild(btnLabel);
 
-    const barWrap = document.createElement('div');
-    barWrap.className = 'table-progress-bar';
-    barWrap.appendChild(
-      renderProgressBar({
-        percent: card.percent,
-        label: `${card.name} checklist progress: ${formatPercent(card.percent)}`
-      })
-    );
-    progressWrap.appendChild(barWrap);
+        openBtn.addEventListener('click', () => {
+          onOpenCard(card.id);
+        });
 
-    tdProgress.appendChild(progressWrap);
-    tr.appendChild(tdProgress);
+        td.appendChild(openBtn);
+      }
 
-    // Action column
-    const tdAction = document.createElement('td');
-    tdAction.className = 'cell-action';
-
-    const openBtn = document.createElement('button');
-    openBtn.type = 'button';
-    openBtn.className = 'open-trello-btn';
-    openBtn.setAttribute('aria-label', `${CONFIG.copy.openInTrelloLabel}: ${card.name}`);
-    openBtn.title = CONFIG.copy.openInTrelloLabel;
-    openBtn.appendChild(createIcon('externalLink', 'open-trello-icon'));
-
-    const btnLabel = document.createElement('span');
-    btnLabel.className = 'open-trello-label';
-    btnLabel.textContent = CONFIG.copy.openInTrelloLabel;
-    openBtn.appendChild(btnLabel);
-
-    openBtn.addEventListener('click', () => {
-      onOpenCard(card.id);
-    });
-
-    tdAction.appendChild(openBtn);
-    tr.appendChild(tdAction);
+      tr.appendChild(td);
+    }
 
     tbody.appendChild(tr);
   }

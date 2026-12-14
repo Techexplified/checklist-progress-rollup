@@ -25,8 +25,16 @@ export function createStore(initialState = {}) {
     isRefreshing: false,
     data: null,
     errorMessage: '',
+    autoRefreshError: '',
     announcement: '',
     requestId: 0,
+    settingsReady: false,
+    settings: {
+      defaultView: CONFIG.settingsDefaults.defaultView,
+      autoRefresh: CONFIG.settingsDefaults.autoRefresh
+    },
+    settingsSaveStatus: 'idle', // 'idle' | 'saving' | 'saved' | 'error'
+    listPage: 1,
     memberFilters: createDefaultMemberFilters(),
     incompleteFilters: createDefaultIncompleteFilters(),
     ...initialState
@@ -61,6 +69,10 @@ export function createStore(initialState = {}) {
     const nextId = state.requestId + 1;
     setState({ requestId: nextId });
     return nextId;
+  }
+
+  function setListPage(page) {
+    setState({ listPage: page });
   }
 
   function setMemberFilters(patch, { announcement = '' } = {}) {
@@ -109,16 +121,28 @@ export function createStore(initialState = {}) {
     });
   }
 
+  function drillDownToListIncomplete(listId) {
+    setState({
+      view: 'incomplete-work',
+      incompleteFilters: {
+        ...createDefaultIncompleteFilters(),
+        listId: listId || ''
+      }
+    });
+  }
+
   return {
     getState,
     setState,
     subscribe,
     setView,
     nextRequestId,
+    setListPage,
     setMemberFilters,
     resetMemberFilters,
     setIncompleteFilters,
     resetIncompleteFilters,
-    drillDownToMemberIncomplete
+    drillDownToMemberIncomplete,
+    drillDownToListIncomplete
   };
 }

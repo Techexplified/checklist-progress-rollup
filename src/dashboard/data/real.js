@@ -31,9 +31,10 @@ export class NotConnectedError extends Error {
 }
 
 export function getOverviewData() {
-  // TODO: checklist items are not guaranteed in t.cards(); plan to use REST
-  // /1/boards/{id}/cards?checklists=all (capped at 1000 cards per call, handle truncation)
-  // with the token flow later. Do not implement it now.
+  // TODO: list IDs come from t.lists('id', 'name', 'pos') and cards are fetched
+  // via REST /1/boards/{id}/cards?checklists=all (capped at 1000 cards per call,
+  // handle truncation) with the token flow later because checklist items are not
+  // guaranteed in t.cards(). Do not implement it now.
   // TODO: members must exclude observers and deactivated members via the board
   // memberships API (/1/boards/{id}/memberships).
   return Promise.reject(new NotConnectedError());

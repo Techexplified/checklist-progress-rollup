@@ -8,6 +8,7 @@ export function renderHeader({
   boardName,
   isRefreshing,
   isLoading,
+  autoRefreshError,
   onRefresh
 }) {
   const header = document.createElement('header');
@@ -58,6 +59,14 @@ export function renderHeader({
     boardBadge.appendChild(boardLabel);
 
     actions.appendChild(boardBadge);
+  }
+
+  if (autoRefreshError) {
+    const errSpan = document.createElement('span');
+    errSpan.className = 'header-refresh-error';
+    errSpan.setAttribute('role', 'status');
+    errSpan.textContent = autoRefreshError;
+    actions.appendChild(errSpan);
   }
 
   const busy = Boolean(isRefreshing || isLoading);

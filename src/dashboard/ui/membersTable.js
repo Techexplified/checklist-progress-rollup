@@ -48,12 +48,17 @@ export function renderMembersTable({ rows, onSelectMember }) {
   const tbody = document.createElement('tbody');
 
   for (const member of rows) {
+    const hasRemaining = member.remaining > 0;
     const tr = document.createElement('tr');
-    tr.className = 'member-table-row';
-    tr.addEventListener('click', (event) => {
-      if (event.target.closest('button')) return;
-      onSelectMember(member.id);
-    });
+    tr.className = hasRemaining
+      ? 'member-table-row'
+      : 'member-table-row is-row-disabled';
+    if (hasRemaining) {
+      tr.addEventListener('click', (event) => {
+        if (event.target.closest('button')) return;
+        onSelectMember(member.id);
+      });
+    }
 
     for (const col of columns) {
       const td = document.createElement('td');
@@ -123,16 +128,23 @@ export function renderMembersTable({ rows, onSelectMember }) {
       } else if (col.key === 'action') {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'row-chevron-btn';
         const label = formatTemplate(CONFIG.copy.viewIncompleteForMemberLabel, {
           name: member.fullName
         });
         btn.setAttribute('aria-label', label);
-        btn.title = label;
+        if (hasRemaining) {
+          btn.className = 'row-chevron-btn';
+          btn.title = label;
+          btn.addEventListener('click', () => {
+            onSelectMember(member.id);
+          });
+        } else {
+          btn.className = 'row-chevron-btn is-disabled';
+          btn.disabled = true;
+          btn.setAttribute('aria-disabled', 'true');
+          btn.title = CONFIG.copy.noIncompleteItemsTitle;
+        }
         btn.appendChild(createIcon('chevronRight', 'row-chevron-icon'));
-        btn.addEventListener('click', () => {
-          onSelectMember(member.id);
-        });
         td.appendChild(btn);
       }
 

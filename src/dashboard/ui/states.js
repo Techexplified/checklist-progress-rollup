@@ -7,15 +7,35 @@ export function renderLoadingState(view = 'overview') {
   container.setAttribute('aria-busy', 'true');
   container.setAttribute('aria-label', 'Loading checklist progress');
 
+  if (view === 'settings') {
+    const settingsSk = document.createElement('div');
+    settingsSk.className = 'skeleton-panel skeleton-panel--settings';
+    container.appendChild(settingsSk);
+    return container;
+  }
+
   const statsGrid = document.createElement('div');
   statsGrid.className =
-    view === 'overview' ? 'stats-grid' : 'stats-grid stats-grid--equal';
+    view === 'overview' || view === 'by-list' || view === 'by-member'
+      ? 'stats-grid'
+      : 'stats-grid stats-grid--equal';
   for (let i = 0; i < 4; i += 1) {
     const sk = document.createElement('div');
     sk.className = 'skeleton-card';
     statsGrid.appendChild(sk);
   }
   container.appendChild(statsGrid);
+
+  if (view === 'by-list') {
+    const tableSk = document.createElement('div');
+    tableSk.className = 'skeleton-panel skeleton-panel--table';
+    container.appendChild(tableSk);
+
+    const insightsSk = document.createElement('div');
+    insightsSk.className = 'skeleton-panel skeleton-panel--insights';
+    container.appendChild(insightsSk);
+    return container;
+  }
 
   if (view === 'by-member' || view === 'incomplete-work') {
     const toolbarSk = document.createElement('div');
@@ -69,6 +89,14 @@ export function renderEmptyState({
   box.appendChild(desc);
 
   return box;
+}
+
+export function renderNoListsState() {
+  return renderEmptyState({
+    icon: 'list',
+    title: CONFIG.copy.noListsTitle,
+    description: CONFIG.copy.noListsDescription
+  });
 }
 
 export function renderNoMembersState() {
@@ -140,25 +168,6 @@ export function renderErrorState({ message, onRetry }) {
     onRetry();
   });
   box.appendChild(retryBtn);
-
-  return box;
-}
-
-export function renderComingSoonState({ viewLabel }) {
-  const box = document.createElement('section');
-  box.className = 'state-panel';
-
-  box.appendChild(createIcon('settings', 'state-icon state-icon--muted'));
-
-  const title = document.createElement('h2');
-  title.className = 'state-title';
-  title.textContent = viewLabel ? `${viewLabel}: ${CONFIG.copy.comingSoonTitle}` : CONFIG.copy.comingSoonTitle;
-  box.appendChild(title);
-
-  const desc = document.createElement('p');
-  desc.className = 'state-desc';
-  desc.textContent = CONFIG.copy.comingSoonDescription;
-  box.appendChild(desc);
 
   return box;
 }

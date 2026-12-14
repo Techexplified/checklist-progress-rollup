@@ -1,17 +1,29 @@
+const viteEnv = import.meta.env || {};
+
 export const CONFIG = {
   trello: {
-    appKey: import.meta.env.VITE_TRELLO_APP_KEY || '',
-    appName: import.meta.env.VITE_TRELLO_APP_NAME || 'Checklist Progress Rollup'
+    appKey: viteEnv.VITE_TRELLO_APP_KEY || '',
+    appName: viteEnv.VITE_TRELLO_APP_NAME || 'Checklist Progress Rollup'
   },
   appNameLines: ['Checklist', 'Progress Rollup'],
   navItems: [
-    { id: 'overview', label: 'Overview', icon: 'grid' },
-    { id: 'by-list', label: 'By List', icon: 'list' },
-    { id: 'by-member', label: 'By Member', icon: 'users' },
-    { id: 'incomplete-work', label: 'Incomplete Work', icon: 'alertTriangle' },
-    { id: 'settings', label: 'Settings', icon: 'settings' }
+    { id: 'overview', label: 'Overview', icon: 'grid', selectableAsDefault: true },
+    { id: 'by-list', label: 'By List', icon: 'list', selectableAsDefault: true },
+    { id: 'by-member', label: 'By Member', icon: 'users', selectableAsDefault: true },
+    { id: 'incomplete-work', label: 'Incomplete Work', icon: 'alertTriangle', selectableAsDefault: true },
+    { id: 'settings', label: 'Settings', icon: 'settings', selectableAsDefault: false }
   ],
   defaultView: 'overview',
+  settingsDefaults: {
+    defaultView: 'overview',
+    autoRefresh: true,
+    autoRefreshIntervalMs: 60000
+  },
+  settingsStorage: {
+    storageKey: 'cpr-settings',
+    loadTimeoutMs: 1500,
+    savedBannerMs: 2500
+  },
   pageSize: 10,
   searchDebounceMs: 150,
   defaultMemberSort: 'progress-desc',
@@ -37,8 +49,8 @@ export const CONFIG = {
       titleIcon: null
     },
     'by-list': {
-      title: 'By List',
-      subtitle: 'A consolidated view of checklist progress across this board.',
+      title: 'Progress by List',
+      subtitle: 'Checklist completion across all lists on this board.',
       titleIcon: 'list'
     },
     'by-member': {
@@ -53,11 +65,20 @@ export const CONFIG = {
     },
     settings: {
       title: 'Settings',
-      subtitle: 'A consolidated view of checklist progress across this board.',
+      subtitle: 'Manage basic preferences for Checklist Progress Rollup.',
       titleIcon: 'settings'
     }
   },
   tableColumns: {
+    byList: [
+      { key: 'list', label: 'List', priority: 1 },
+      { key: 'cards', label: 'Cards', priority: 2 },
+      { key: 'totalItems', label: 'Total Items', priority: 2 },
+      { key: 'completed', label: 'Completed', priority: 2 },
+      { key: 'remaining', label: 'Remaining', priority: 1 },
+      { key: 'progress', label: 'Progress', priority: 1 },
+      { key: 'action', label: 'Action', priority: 1, srOnly: true }
+    ],
     byMember: [
       { key: 'member', label: 'Member', priority: 1 },
       { key: 'assignedCards', label: 'Assigned Cards', priority: 2 },
@@ -88,8 +109,11 @@ export const CONFIG = {
     refreshingAnnouncement: 'Refreshing checklist progress...',
     refreshedAnnouncement: 'Checklist progress updated.',
     errorAnnouncement: 'Failed to load checklist progress.',
+    autoRefreshError: "Couldn't update. Try again.",
     emptyTitle: 'No checklist items on this board yet',
     emptyDescription: 'Add checklists to cards on this board to track progress by list and member.',
+    noListsTitle: 'This board has no lists yet',
+    noListsDescription: 'Add lists and cards with checklists to track progress by list.',
     noMembersTitle: 'No members have checklist items assigned yet',
     noMembersDescription: 'Assign members to cards with checklist items to see per-member progress.',
     allCompleteTitle: 'No incomplete checklist work. Every checklist item is complete.',
@@ -104,6 +128,9 @@ export const CONFIG = {
     retryLabel: 'Retry',
     viewAllLabel: 'View All',
     openInTrelloLabel: 'Open in Trello',
+    naLabel: 'N/A',
+    noChecklistItemsLabel: 'No checklist items',
+    noIncompleteItemsTitle: 'No incomplete items',
     statTotalLabel: 'Total Checklist Items',
     statCompletedLabel: 'Completed',
     statRemainingLabel: 'Remaining',
@@ -113,6 +140,7 @@ export const CONFIG = {
     panelByListTitle: 'Progress by List',
     panelByMemberTitle: 'Progress by Member',
     panelIncompleteTitle: 'Cards with Most Incomplete Items',
+    panelListInsightsTitle: 'List Insights',
     panelMemberInsightsTitle: 'Member Insights',
     panelKeyTakeawaysTitle: 'Key Takeaways',
     searchMemberPlaceholder: 'Search member…',
@@ -127,6 +155,7 @@ export const CONFIG = {
     sortMembersLabel: 'Sort members',
     sortIncompleteLabel: 'Sort incomplete cards',
     viewIncompleteForMemberLabel: 'View incomplete cards for {name}',
+    viewIncompleteInListLabel: 'View incomplete cards in {list}',
     pagerPrevious: 'Previous',
     pagerNext: 'Next',
     pagerSummary: 'Showing {start} to {end} of {total}',
@@ -137,7 +166,28 @@ export const CONFIG = {
     tableColProgress: 'Checklist Progress',
     tableColRemaining: 'Remaining',
     tableColAction: 'Action',
+    settings: {
+      defaultViewTitle: 'Default View',
+      defaultViewDescription: 'Choose the screen to open when you launch the Power-Up.',
+      defaultViewLabel: 'Default View',
+      autoRefreshTitle: 'Auto Refresh',
+      autoRefreshDescription: 'Automatically update data from your Trello board.',
+      autoRefreshLabel: 'Auto Refresh',
+      saved: 'Saved',
+      saveError: "Couldn't save. Try again."
+    },
     insights: {
+      listCompleteSingleTitle: '{name} is complete',
+      listCompleteSingleBody: 'All checklist items ({done}/{total}) are completed.',
+      listCompleteMultiTitle: '{count} lists are complete',
+      listCompleteMultiBody: '{names} have all checklist items completed.',
+      listCompleteOverflowBody: '{names} and {more} more have all checklist items completed.',
+      listHighestTitle: '{name} has the highest progress',
+      listHighestBody: '{done} of {total} checklist {itemWord} ({pct}) are completed.',
+      listPendingTitle: '{name} has the most pending work',
+      listPendingBody: '{remaining} checklist {itemWord} remaining ({pct} complete).',
+      listWorkloadTitle: '{name} has the highest workload',
+      listWorkloadBody: '{total} checklist {itemWord} across {cards} {cardWord} ({pct} complete).',
       memberHighestTitle: '{name} has the highest progress',
       memberHighestBody: 'Completed {done} of {total} checklist {itemWord} ({pct}).',
       memberPendingTitle: '{name} has the most pending work',

@@ -39,56 +39,63 @@ const STUB_MEMBERS = [
   { id: 'mem-dev', fullName: 'Dev', initials: 'DT' }
 ];
 
-// Default stub reconciled across Overview, By Member, and Incomplete Work:
-// - Board totals: 124 items, 78 completed, 46 remaining, 63% overall.
-// - Lists: To Do 8/20 (40%), In Progress 26/43 (60%), Review 18/35 (51%), Done 26/26 (100%).
-// - Incomplete cards: 40/86 items (46 remaining) across 17 cards (5 required + 12 x 1-remaining).
-// - Members (0 shared cards): Sparsh 24/30 (10 cards), Akash 18/29 (9), Rima 14/25 (8), Dev 12/24 (7).
-//   Assigned total = 108 items across 34 cards; Unassigned = 16 items (6 remaining).
+// Reconciled 39-card stub dataset across Overview, By List, By Member, and Incomplete Work:
+// - Totals: 124 items, 78 done, 46 remaining, 63% overall across 39 cards with checklists.
+// - Per list (cards / total / done / remaining / pct):
+//   To Do:       9 / 34 / 18 / 16 / 53%
+//   In Progress: 16 / 36 / 21 / 15 / 58%
+//   Review:      4 / 28 / 13 / 15 / 46%
+//   Done:        10 / 26 / 26 / 0 / 100%
+// - Incomplete cards: 17 cards, 86 items (40 done, 46 remaining).
+// - Members (no shared cards): Sparsh 24/30 (10 cards), Akash 18/29 (9),
+//   Rima 14/25 (8), Dev 12/24 (7). 108 items on 34 assigned cards; 16 items (10 done, 6 rem) unassigned.
 const STUB_CARDS = [
-  // To Do (8/20, 12 remaining across 5 incomplete cards)
+  // To Do (9 cards, 18/34, 16 remaining)
   makeCard('card-release', 'Release to production', 'list-todo', ['mem-dev'], 0, 8),
-  makeCard('card-alerts', 'Set up staging alerts', 'list-todo', [], 5, 6),
-  makeCard('card-env-audit', 'Verify production env keys', 'list-todo', ['mem-dev'], 1, 2),
-  makeCard('card-rollback', 'Draft rollback runbook', 'list-todo', ['mem-dev'], 1, 2),
-  makeCard('card-smoke-plan', 'Prepare smoke test matrix', 'list-todo', ['mem-dev'], 1, 2),
+  makeCard('card-env-audit', 'Verify production env keys', 'list-todo', ['mem-dev'], 3, 4),
+  makeCard('card-rollback', 'Draft rollback runbook', 'list-todo', ['mem-dev'], 3, 4),
+  makeCard('card-smoke-plan', 'Prepare smoke test matrix', 'list-todo', ['mem-dev'], 2, 3),
+  makeCard('card-alerts', 'Configure staging alert thresholds', 'list-todo', ['mem-dev'], 2, 3),
+  makeCard('card-oauth', 'Implement OAuth token refresh', 'list-todo', ['mem-akash'], 2, 3),
+  makeCard('card-billing', 'Update billing invoices UI', 'list-todo', ['mem-akash'], 2, 3),
+  makeCard('card-telemetry', 'Audit error boundary states', 'list-todo', ['mem-rima'], 2, 3),
+  makeCard('card-unassigned-todo', 'Set up release checklist template', 'list-todo', [], 2, 3),
 
-  // In Progress (26/43, 17 remaining across 6 incomplete + 4 complete cards)
+  // In Progress (16 cards: 4 incomplete + 12 complete, 21/36, 15 remaining)
   makeCard('card-payment', 'Integrate payment SDK', 'list-in-progress', ['mem-akash'], 2, 10),
   makeCard('card-docs', 'Update user documentation', 'list-in-progress', ['mem-sparsh'], 3, 8),
-  makeCard('card-webhooks', 'Finalize webhook retries', 'list-in-progress', ['mem-sparsh'], 7, 8),
-  makeCard('card-oauth', 'Implement OAuth token refresh', 'list-in-progress', ['mem-akash'], 2, 3),
-  makeCard('card-billing', 'Update billing invoices UI', 'list-in-progress', ['mem-akash'], 2, 3),
-  makeCard('card-rate-limit', 'Add API rate limit guard', 'list-in-progress', ['mem-dev'], 1, 2),
-  makeCard('card-cache', 'Refactor list state cache', 'list-in-progress', ['mem-dev'], 4, 4),
-  makeCard('card-search-idx', 'Migrate card search index', 'list-in-progress', ['mem-akash'], 2, 2),
-  makeCard('card-session', 'Harden session token storage', 'list-in-progress', ['mem-akash'], 2, 2),
-  makeCard('card-loading', 'Polish skeleton placeholders', 'list-in-progress', ['mem-rima'], 1, 1),
+  makeCard('card-webhooks', 'Finalize webhook retries', 'list-in-progress', ['mem-sparsh'], 2, 3),
+  makeCard('card-a11y', 'Accessibility keyboard pass', 'list-in-progress', ['mem-akash'], 2, 3),
+  makeCard('card-ip-dev-1', 'Refactor list state cache', 'list-in-progress', ['mem-dev'], 1, 1),
+  makeCard('card-ip-dev-2', 'Trim stale request timer', 'list-in-progress', ['mem-dev'], 1, 1),
+  makeCard('card-ip-akash-1', 'Migrate card search index', 'list-in-progress', ['mem-akash'], 1, 1),
+  makeCard('card-ip-akash-2', 'Harden session token storage', 'list-in-progress', ['mem-akash'], 1, 1),
+  makeCard('card-ip-akash-3', 'Verify board badge ellipsis', 'list-in-progress', ['mem-akash'], 1, 1),
+  makeCard('card-ip-rima-1', 'Polish skeleton placeholders', 'list-in-progress', ['mem-rima'], 1, 1),
+  makeCard('card-ip-rima-2', 'Test narrow modal breakpoints', 'list-in-progress', ['mem-rima'], 1, 1),
+  makeCard('card-ip-rima-3', 'Verify badge color contrast', 'list-in-progress', ['mem-rima'], 1, 1),
+  makeCard('card-ip-rima-4', 'Check empty board messaging', 'list-in-progress', ['mem-rima'], 1, 1),
+  makeCard('card-ip-sparsh-1', 'Add API rate limit guard', 'list-in-progress', ['mem-sparsh'], 1, 1),
+  makeCard('card-ip-sparsh-2', 'Tune search debounce timing', 'list-in-progress', ['mem-sparsh'], 1, 1),
+  makeCard('card-ip-sparsh-3', 'Align table column widths', 'list-in-progress', ['mem-sparsh'], 1, 1),
 
-  // Review (18/35, 17 remaining across 6 incomplete + 2 complete cards)
+  // Review (4 cards, 13/28, 15 remaining)
   makeCard('card-qa', 'QA regression testing', 'list-review', ['mem-rima'], 4, 12),
   makeCard('card-ui-fixes', 'UI feedback fixes', 'list-review', [], 5, 10),
-  makeCard('card-a11y', 'Accessibility keyboard pass', 'list-review', ['mem-akash'], 2, 3),
-  makeCard('card-telemetry', 'Audit error boundary states', 'list-review', ['mem-rima'], 2, 3),
-  makeCard('card-mobile', 'Test narrow modal breakpoints', 'list-review', ['mem-rima'], 1, 2),
-  makeCard('card-contrast', 'Verify badge color contrast', 'list-review', ['mem-rima'], 1, 2),
-  makeCard('card-csp-headers', 'Review CSP response headers', 'list-review', ['mem-akash'], 2, 2),
-  makeCard('card-empty-states', 'Check empty board messaging', 'list-review', ['mem-rima'], 1, 1),
+  makeCard('card-rev-rima-1', 'Review CSP response headers', 'list-review', ['mem-rima'], 2, 3),
+  makeCard('card-rev-rima-2', 'Audit keyboard focus rings', 'list-review', ['mem-rima'], 2, 3),
 
-  // Done (26/26, 0 remaining across 13 complete cards)
-  makeCard('card-layout', 'Design dashboard layout', 'list-done', ['mem-dev'], 4, 4),
-  makeCard('card-tests', 'Write selector unit tests', 'list-done', ['mem-akash'], 2, 2),
-  makeCard('card-ci', 'Configure CI build pipeline', 'list-done', ['mem-akash'], 2, 2),
-  makeCard('card-icons', 'Build monochrome SVG icons', 'list-done', ['mem-rima'], 2, 2),
-  makeCard('card-store', 'Implement state store module', 'list-done', ['mem-rima'], 2, 2),
-  makeCard('card-security', 'Security headers audit', 'list-done', ['mem-sparsh'], 2, 2),
-  makeCard('card-connector', 'Wire board button connector', 'list-done', ['mem-sparsh'], 2, 2),
-  makeCard('card-modal', 'Configure Trello modal sizing', 'list-done', ['mem-sparsh'], 2, 2),
-  makeCard('card-safety', 'Add prebuild safety checks', 'list-done', ['mem-sparsh'], 2, 2),
-  makeCard('card-dist-scan', 'Verify dist bundle scan', 'list-done', ['mem-sparsh'], 2, 2),
-  makeCard('card-avatars', 'Set up deterministic avatars', 'list-done', ['mem-sparsh'], 2, 2),
-  makeCard('card-chips', 'Add position-based list chips', 'list-done', ['mem-sparsh'], 1, 1),
-  makeCard('card-env', 'Document Vite env variables', 'list-done', ['mem-sparsh'], 1, 1)
+  // Done (10 complete cards, 26/26, 0 remaining)
+  makeCard('card-done-akash-1', 'Design dashboard layout', 'list-done', ['mem-akash'], 4, 4),
+  makeCard('card-done-akash-2', 'Write selector unit tests', 'list-done', ['mem-akash'], 3, 3),
+  makeCard('card-done-sparsh-1', 'Security headers audit', 'list-done', ['mem-sparsh'], 4, 4),
+  makeCard('card-done-sparsh-2', 'Wire board button connector', 'list-done', ['mem-sparsh'], 3, 3),
+  makeCard('card-done-sparsh-3', 'Configure Trello modal sizing', 'list-done', ['mem-sparsh'], 3, 3),
+  makeCard('card-done-sparsh-4', 'Add prebuild safety checks', 'list-done', ['mem-sparsh'], 3, 3),
+  makeCard('card-done-sparsh-5', 'Verify dist bundle scan', 'list-done', ['mem-sparsh'], 3, 3),
+  makeCard('card-done-unassigned-1', 'Configure CI build pipeline', 'list-done', [], 1, 1),
+  makeCard('card-done-unassigned-2', 'Build monochrome SVG icons', 'list-done', [], 1, 1),
+  makeCard('card-done-unassigned-3', 'Document Vite env variables', 'list-done', [], 1, 1)
 ];
 
 function buildManyStubBoard() {
@@ -117,10 +124,12 @@ function buildManyStubBoard() {
     });
   }
 
-  // Ensure 40 incomplete cards so paging exercises multiple pages (pageSize = 10).
+  // Keep the last 3 lists (Stage 18, 19, 20) with 0 checklist items so N/A rows
+  // and 20-list pagination are both exercised.
+  const populatedListCount = lists.length - 3;
   const cards = [];
   for (let i = 0; i < 40; i += 1) {
-    const list = lists[i % lists.length];
+    const list = lists[i % populatedListCount];
     const memberA = members[i % members.length];
     const memberB = members[(i + 5) % members.length];
     const total = 4 + (i % 9);

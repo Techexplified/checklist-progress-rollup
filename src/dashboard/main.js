@@ -7,13 +7,14 @@ import {
   incompleteCards,
   incompleteSummary,
   incompleteTakeaways,
+  listInsights,
+  listRows,
   memberInsights,
   memberRows,
   overallTotals,
-  paginate,
-  progressByList,
-  progressByMember
+  paginate
 } from './selectors.js';
+import { createSettingsStore } from './settings/index.js';
 import { createStore } from './store.js';
 import { renderCardsTable } from './ui/cardsTable.js';
 import {
@@ -25,20 +26,22 @@ import {
 } from './ui/format.js';
 import { renderHeader } from './ui/header.js';
 import { renderInsightPanel } from './ui/insightPanel.js';
+import { renderListsTable } from './ui/listsTable.js';
 import { renderMemberRow } from './ui/memberRow.js';
 import { renderMembersTable } from './ui/membersTable.js';
 import { renderPager } from './ui/pager.js';
 import { renderPanel } from './ui/panel.js';
 import { renderProgressBar } from './ui/progressBar.js';
+import { renderSettingsPanel } from './ui/settingsPanel.js';
 import { renderSidebar } from './ui/sidebar.js';
 import { renderStatCard } from './ui/statCard.js';
 import {
   renderAllCompleteState,
-  renderComingSoonState,
   renderEmptyState,
   renderErrorState,
   renderFilteredEmptyState,
   renderLoadingState,
+  renderNoListsState,
   renderNoMembersState
 } from './ui/states.js';
 import { renderToolbar } from './ui/toolbar.js';
@@ -87,11 +90,11 @@ function renderBoardStatCards(data) {
   return statsGrid;
 }
 
-function renderListProgressBody(listRows) {
+function renderListProgressBody(rows) {
   const ul = document.createElement('ul');
   ul.className = 'list-progress-rows';
 
-  for (const row of listRows) {
+  for (const row of rows) {
     const li = document.createElement('li');
     li.className = 'list-progress-row';
 
@@ -101,24 +104,30 @@ function renderListProgressBody(listRows) {
     nameEl.title = row.name;
     li.appendChild(nameEl);
 
+    const hasItems = row.total > 0;
+    const pctText = hasItems ? formatPercent(row.percent) : CONFIG.copy.naLabel;
+
     const barWrap = document.createElement('div');
     barWrap.className = 'list-row-bar';
     barWrap.appendChild(
       renderProgressBar({
-        percent: row.percent,
-        label: `${row.name} progress: ${formatPercent(row.percent)}`
+        percent: hasItems ? row.percent : 0,
+        label: hasItems
+          ? `${row.name} progress: ${pctText}`
+          : `${row.name}: ${CONFIG.copy.noChecklistItemsLabel}`,
+        valueText: hasItems ? '' : CONFIG.copy.noChecklistItemsLabel
       })
     );
     li.appendChild(barWrap);
 
     const countEl = document.createElement('span');
     countEl.className = 'list-row-count';
-    countEl.textContent = formatRatio(row.completed, row.total);
+    countEl.textContent = formatRatio(row.done, row.total);
     li.appendChild(countEl);
 
     const pctEl = document.createElement('span');
-    pctEl.className = 'list-row-pct';
-    pctEl.textContent = formatPercent(row.percent);
+    pctEl.className = hasItems ? 'list-row-pct' : 'list-row-pct is-na';
+    pctEl.textContent = pctText;
     li.appendChild(pctEl);
 
     ul.appendChild(li);
@@ -145,21 +154,21 @@ function renderOverviewContent({ data, onViewAllIncomplete, onOpenCard }) {
   const midGrid = document.createElement('div');
   midGrid.className = 'mid-panels-grid';
 
-  const listRows = progressByList(data).slice(0, CONFIG.rowCaps.maxListRows);
+  const topLists = listRows(data).slice(0, CONFIG.rowCaps.maxListRows);
   midGrid.appendChild(
     renderPanel({
       title: CONFIG.copy.panelByListTitle,
       icon: 'list',
-      body: renderListProgressBody(listRows)
+      body: renderListProgressBody(topLists)
     })
   );
 
-  const memberList = progressByMember(data).slice(0, CONFIG.rowCaps.maxMemberRows);
+  const topMembers = memberRows(data).slice(0, CONFIG.rowCaps.maxMemberRows);
   midGrid.appendChild(
     renderPanel({
       title: CONFIG.copy.panelByMemberTitle,
       icon: 'users',
-      body: renderMemberProgressBody(memberList)
+      body: renderMemberProgressBody(topMembers)
     })
   );
 
@@ -182,6 +191,148 @@ function renderOverviewContent({ data, onViewAllIncomplete, onOpenCard }) {
       })
     })
   );
+
+  return fragment;
+}
+
+function buildListInsightTiles(insights) {
+  const t = CONFIG.copy.insights;
+  const tiles = [];
+
+  if (insights.completion) {
+    if (insights.completion.kind === 'complete') {
+      const completeLists = insights.completion.lists;
+      if (completeLists.length === 1) {
+        const only = completeLists[0];
+        tiles.push({
+          variant: 'mint',
+          icon: 'checkCircle',
+          title: formatTemplate(t.listCompleteSingleTitle, { name: only.name }),
+          body: formatTemplate(t.listCompleteSingleBody, {
+            done: formatCount(only.done),
+            total: formatCount(only.total)
+          })
+        });
+      } else if (completeLists.length === 2) {
+        tiles.push({
+          variant: 'mint',
+          icon: 'checkCircle',
+          title: formatTemplate(t.listCompleteMultiTitle, {
+            count: formatCount(completeLists.length)
+          }),
+          body: formatTemplate(t.listCompleteMultiBody, {
+            names: `${completeLists[0].name} and ${completeLists[1].name}`
+          })
+        });
+      } else {
+        tiles.push({
+          variant: 'mint',
+          icon: 'checkCircle',
+          title: formatTemplate(t.listCompleteMultiTitle, {
+            count: formatCount(completeLists.length)
+          }),
+          body: formatTemplate(t.listCompleteOverflowBody, {
+            names: `${completeLists[0].name}, ${completeLists[1].name}`,
+            more: formatCount(completeLists.length - 2)
+          })
+        });
+      }
+    } else if (insights.completion.kind === 'highest') {
+      const top = insights.completion.list;
+      tiles.push({
+        variant: 'mint',
+        icon: 'checkCircle',
+        title: formatTemplate(t.listHighestTitle, { name: top.name }),
+        body: formatTemplate(t.listHighestBody, {
+          done: formatCount(top.done),
+          total: formatCount(top.total),
+          itemWord: pluralWord(top.total, 'item', 'items'),
+          pct: formatPercent(top.percent)
+        })
+      });
+    }
+  }
+
+  if (insights.mostPending) {
+    const pending = insights.mostPending;
+    tiles.push({
+      variant: 'peach',
+      icon: 'alertTriangle',
+      title: formatTemplate(t.listPendingTitle, { name: pending.name }),
+      body: formatTemplate(t.listPendingBody, {
+        remaining: formatCount(pending.remaining),
+        itemWord: pluralWord(pending.remaining, 'item', 'items'),
+        pct: formatPercent(pending.percent)
+      })
+    });
+  }
+
+  if (insights.highestWorkload) {
+    const workload = insights.highestWorkload;
+    tiles.push({
+      variant: 'lavender',
+      icon: 'barChart',
+      title: formatTemplate(t.listWorkloadTitle, { name: workload.name }),
+      body: formatTemplate(t.listWorkloadBody, {
+        total: formatCount(workload.total),
+        itemWord: pluralWord(workload.total, 'item', 'items'),
+        cards: formatCount(workload.cards),
+        cardWord: pluralWord(workload.cards, 'card', 'cards'),
+        pct: formatPercent(workload.percent)
+      })
+    });
+  }
+
+  return tiles;
+}
+
+function renderByListContent({ data, listPage, store }) {
+  const rows = listRows(data);
+  if (rows.length === 0) {
+    return renderNoListsState();
+  }
+
+  const fragment = document.createDocumentFragment();
+  fragment.appendChild(renderBoardStatCards(data));
+
+  const paged = paginate(rows, listPage, CONFIG.pageSize);
+  const tablePanel = document.createElement('section');
+  tablePanel.className = 'panel table-panel';
+
+  tablePanel.appendChild(
+    renderListsTable({
+      rows: paged.items,
+      onSelectList: (listId) => {
+        store.drillDownToListIncomplete(listId);
+      }
+    })
+  );
+
+  const pagerEl = renderPager({
+    ...paged,
+    onPageChange: (nextPage) => {
+      store.setListPage(nextPage);
+    }
+  });
+  if (pagerEl) {
+    tablePanel.appendChild(pagerEl);
+  }
+
+  fragment.appendChild(tablePanel);
+
+  const insights = listInsights(data);
+  if (insights) {
+    const tiles = buildListInsightTiles(insights);
+    if (tiles.length > 0) {
+      fragment.appendChild(
+        renderInsightPanel({
+          title: CONFIG.copy.panelListInsightsTitle,
+          icon: 'barChart',
+          tiles
+        })
+      );
+    }
+  }
 
   return fragment;
 }
@@ -460,7 +611,7 @@ function renderIncompleteWorkContent({ data, filters, store, onOpenCard }) {
 
   const listOptions = [
     { value: '', label: CONFIG.copy.allListsLabel },
-    ...progressByList(data).map((list) => ({
+    ...listRows(data).map((list) => ({
       value: list.id,
       label: list.name
     }))
@@ -595,6 +746,9 @@ function reconcileFilters(data, currentState) {
     ? currentState.incompleteFilters.memberId
     : '';
 
+  const lRows = listRows(data);
+  const lPaged = paginate(lRows, currentState.listPage, CONFIG.pageSize);
+
   const mRows = memberRows(data, currentState.memberFilters);
   const mPaged = paginate(mRows, currentState.memberFilters.page, CONFIG.pageSize);
 
@@ -607,6 +761,7 @@ function reconcileFilters(data, currentState) {
   const iPaged = paginate(iRows, nextIncompleteBase.page, CONFIG.pageSize);
 
   return {
+    listPage: lPaged.page,
     memberFilters: {
       ...currentState.memberFilters,
       page: mPaged.page
@@ -625,6 +780,7 @@ function bootstrap() {
   if (!root) return;
 
   const store = createStore();
+  const settingsStore = createSettingsStore();
 
   const shell = document.createElement('div');
   shell.className = 'dashboard-shell';
@@ -635,6 +791,46 @@ function bootstrap() {
   liveRegion.setAttribute('aria-atomic', 'true');
 
   root.replaceChildren(shell, liveRegion);
+
+  let autoRefreshTimerId = null;
+  let savedBannerTimerId = null;
+  let saveRequestId = 0;
+  let lastLoadCompletedAt = 0;
+  let userNavigatedDuringStartup = false;
+
+  function clearAutoRefreshTimer() {
+    if (autoRefreshTimerId !== null) {
+      window.clearTimeout(autoRefreshTimerId);
+      autoRefreshTimerId = null;
+    }
+  }
+
+  function clearSavedBannerTimer() {
+    if (savedBannerTimerId !== null) {
+      window.clearTimeout(savedBannerTimerId);
+      savedBannerTimerId = null;
+    }
+  }
+
+  function scheduleAutoRefresh(delayMs = CONFIG.settingsDefaults.autoRefreshIntervalMs) {
+    clearAutoRefreshTimer();
+    const state = store.getState();
+    if (!state.settingsReady || !state.settings.autoRefresh) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+
+    const safeDelay = Math.max(0, delayMs);
+    autoRefreshTimerId = window.setTimeout(() => {
+      autoRefreshTimerId = null;
+      const latest = store.getState();
+      if (!latest.settings.autoRefresh) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (latest.isRefreshing || latest.status === 'loading') {
+        scheduleAutoRefresh();
+        return;
+      }
+      loadData({ isRefresh: true, isAuto: true });
+    }, safeDelay);
+  }
 
   function handleOpenCard(cardId) {
     openCard(cardId).catch((err) => {
@@ -647,20 +843,21 @@ function bootstrap() {
     });
   }
 
-  function loadData({ isRefresh = false } = {}) {
+  function loadData({ isRefresh = false, isAuto = false } = {}) {
     const current = store.getState();
     if (current.isRefreshing || (isRefresh && current.status === 'loading')) {
       return;
     }
 
+    clearAutoRefreshTimer();
     const reqId = store.nextRequestId();
     const keepVisibleData = isRefresh && Boolean(current.data);
 
     store.setState({
       status: keepVisibleData ? current.status : 'loading',
       isRefreshing: true,
-      errorMessage: '',
-      announcement: isRefresh ? CONFIG.copy.refreshingAnnouncement : ''
+      ...(isAuto ? {} : { errorMessage: '', autoRefreshError: '' }),
+      announcement: isRefresh && !isAuto ? CONFIG.copy.refreshingAnnouncement : ''
     });
 
     getOverviewData()
@@ -670,25 +867,102 @@ function bootstrap() {
         const totals = overallTotals(data);
         const nextStatus = totals.total === 0 ? 'empty' : 'ready';
         const reconciled = reconcileFilters(data, latest);
+        lastLoadCompletedAt = Date.now();
 
         store.setState({
           status: nextStatus,
           isRefreshing: false,
           data,
           errorMessage: '',
-          announcement: isRefresh ? CONFIG.copy.refreshedAnnouncement : '',
+          autoRefreshError: '',
+          announcement: isRefresh && !isAuto ? CONFIG.copy.refreshedAnnouncement : '',
           ...reconciled
         });
+
+        scheduleAutoRefresh();
       })
       .catch((err) => {
-        if (reqId !== store.getState().requestId) return;
+        const latest = store.getState();
+        if (reqId !== latest.requestId) return;
+        lastLoadCompletedAt = Date.now();
+
+        if (isAuto && latest.data) {
+          store.setState({
+            isRefreshing: false,
+            autoRefreshError: CONFIG.copy.autoRefreshError
+          });
+        } else {
+          store.setState({
+            status: 'error',
+            isRefreshing: false,
+            errorMessage: err?.message || CONFIG.copy.errorFallback,
+            autoRefreshError: '',
+            announcement: CONFIG.copy.errorAnnouncement
+          });
+        }
+
+        scheduleAutoRefresh();
+      });
+  }
+
+  function persistSettings(nextSettings) {
+    clearSavedBannerTimer();
+    saveRequestId += 1;
+    const mySaveId = saveRequestId;
+
+    store.setState({
+      settings: nextSettings,
+      settingsSaveStatus: 'saving'
+    });
+
+    settingsStore
+      .save(nextSettings)
+      .then((saved) => {
+        if (mySaveId !== saveRequestId) return;
         store.setState({
-          status: 'error',
-          isRefreshing: false,
-          errorMessage: err?.message || CONFIG.copy.errorFallback,
-          announcement: CONFIG.copy.errorAnnouncement
+          settings: saved,
+          settingsSaveStatus: 'saved'
+        });
+        savedBannerTimerId = window.setTimeout(() => {
+          savedBannerTimerId = null;
+          if (mySaveId === saveRequestId && store.getState().settingsSaveStatus === 'saved') {
+            store.setState({ settingsSaveStatus: 'idle' });
+          }
+        }, CONFIG.settingsStorage.savedBannerMs);
+      })
+      .catch(() => {
+        if (mySaveId !== saveRequestId) return;
+        store.setState({
+          settingsSaveStatus: 'error'
         });
       });
+  }
+
+  function handleVisibilityChange() {
+    if (typeof document === 'undefined') return;
+    if (document.hidden) {
+      clearAutoRefreshTimer();
+      return;
+    }
+
+    const state = store.getState();
+    if (!state.settingsReady || !state.settings.autoRefresh) return;
+
+    const interval = CONFIG.settingsDefaults.autoRefreshIntervalMs;
+    const elapsed = lastLoadCompletedAt > 0 ? Date.now() - lastLoadCompletedAt : 0;
+    if (elapsed >= interval) {
+      loadData({ isRefresh: true, isAuto: true });
+    } else {
+      scheduleAutoRefresh(interval - elapsed);
+    }
+  }
+
+  function cleanup() {
+    clearAutoRefreshTimer();
+    clearSavedBannerTimer();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
   }
 
   function render(state) {
@@ -703,13 +977,12 @@ function bootstrap() {
         ? activeEl.selectionEnd
         : null;
 
-    const activeNav =
-      CONFIG.navItems.find((item) => item.id === state.view) || CONFIG.navItems[0];
     const viewMeta = CONFIG.views[state.view] || CONFIG.views.overview;
 
     const sidebar = renderSidebar({
       activeView: state.view,
       onSelectView: (viewId) => {
+        userNavigatedDuringStartup = true;
         store.setView(viewId);
       }
     });
@@ -724,9 +997,10 @@ function bootstrap() {
         titleIcon: viewMeta.titleIcon,
         boardName: state.data?.board?.name || '',
         isRefreshing: state.isRefreshing,
-        isLoading: state.status === 'loading',
+        isLoading: state.status === 'loading' || !state.settingsReady,
+        autoRefreshError: state.autoRefreshError,
         onRefresh: () => {
-          loadData({ isRefresh: true });
+          loadData({ isRefresh: true, isAuto: false });
         }
       })
     );
@@ -734,10 +1008,35 @@ function bootstrap() {
     const content = document.createElement('div');
     content.className = 'dashboard-content';
 
-    if (state.view === 'by-list' || state.view === 'settings') {
+    if (!state.settingsReady) {
+      content.appendChild(renderLoadingState(state.view));
+    } else if (state.view === 'settings') {
       content.appendChild(
-        renderComingSoonState({
-          viewLabel: activeNav.label
+        renderSettingsPanel({
+          settings: state.settings,
+          saveStatus: state.settingsSaveStatus,
+          onChangeDefaultView: (nextDefaultView) => {
+            persistSettings({
+              ...state.settings,
+              defaultView: nextDefaultView
+            });
+          },
+          onToggleAutoRefresh: (nextAutoRefresh) => {
+            if (!nextAutoRefresh) {
+              clearAutoRefreshTimer();
+            }
+            persistSettings({
+              ...state.settings,
+              autoRefresh: nextAutoRefresh
+            });
+            if (nextAutoRefresh) {
+              // Turning auto refresh on does not trigger an immediate refresh.
+              scheduleAutoRefresh();
+            }
+          },
+          onRetrySave: () => {
+            persistSettings({ ...store.getState().settings });
+          }
         })
       );
     } else if (state.status === 'loading') {
@@ -747,8 +1046,16 @@ function bootstrap() {
         renderErrorState({
           message: state.errorMessage,
           onRetry: () => {
-            loadData({ isRefresh: true });
+            loadData({ isRefresh: true, isAuto: false });
           }
+        })
+      );
+    } else if (state.view === 'by-list' && state.data) {
+      content.appendChild(
+        renderByListContent({
+          data: state.data,
+          listPage: state.listPage,
+          store
         })
       );
     } else if (state.status === 'empty' || !state.data) {
@@ -823,8 +1130,33 @@ function bootstrap() {
     });
   });
 
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+  window.addEventListener('pagehide', cleanup);
+  window.addEventListener('unload', cleanup);
+
   store.subscribe(render);
   render(store.getState());
+
+  // Wait for settings (or 1500ms timeout) before opening the configured default view.
+  settingsStore
+    .load()
+    .then((loadedSettings) => {
+      const current = store.getState();
+      store.setState({
+        settings: loadedSettings,
+        settingsReady: true,
+        view: userNavigatedDuringStartup ? current.view : loadedSettings.defaultView
+      });
+      if (loadedSettings.autoRefresh && !store.getState().isRefreshing) {
+        scheduleAutoRefresh();
+      }
+    })
+    .catch(() => {
+      store.setState({ settingsReady: true });
+    });
+
   loadData();
 }
 

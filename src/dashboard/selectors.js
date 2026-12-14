@@ -28,7 +28,14 @@ function countCardItems(card) {
 
 function sortedLists(lists) {
   const safeLists = Array.isArray(lists) ? lists : [];
-  return [...safeLists].sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+  return safeLists
+    .map((list, idx) => ({ list, idx }))
+    .sort((a, b) => {
+      const posDiff = (a.list?.pos ?? 0) - (b.list?.pos ?? 0);
+      if (posDiff !== 0) return posDiff;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.list);
 }
 
 function buildListMetaMap(data) {
@@ -135,40 +142,132 @@ export function overallTotals(data) {
   return { total, completed, remaining, percent };
 }
 
-export function progressByList(data) {
+export function listRows(data) {
   const lists = sortedLists(data?.lists);
   const cards = Array.isArray(data?.cards) ? data.cards : [];
 
   const totalsByListId = new Map();
   for (const list of lists) {
-    totalsByListId.set(list.id, { completed: 0, total: 0 });
+    totalsByListId.set(list.id, { cards: 0, done: 0, total: 0 });
   }
 
   for (const card of cards) {
     const bucket = totalsByListId.get(card?.idList);
     if (!bucket) continue;
     const counts = countCardItems(card);
-    bucket.completed += counts.completed;
+    if (counts.total === 0) continue;
+    bucket.cards += 1;
+    bucket.done += counts.completed;
     bucket.total += counts.total;
   }
 
   return lists.map((list, index) => {
     const bucket = totalsByListId.get(list.id);
-    const completed = bucket.completed;
+    const done = bucket.done;
     const total = bucket.total;
-    const remaining = total - completed;
-    const percent = computePercent(completed, total);
+    const remaining = total - done;
+    const ratio = computeRatio(done, total);
+    const percent = computePercent(done, total);
     return {
       id: list.id,
       name: list.name || '',
       pos: list.pos ?? index,
       listIndex: index,
-      completed,
+      cards: bucket.cards,
       total,
+      done,
+      completed: done,
       remaining,
+      ratio,
       percent
     };
   });
+}
+
+export function progressByList(data) {
+  return listRows(data);
+}
+
+export function listInsights(data) {
+  const rows = listRows(data);
+  if (rows.length === 0) return null;
+
+  const completeLists = rows.filter((row) => row.total >= 1 && row.remaining === 0);
+  const nonEmptyLists = rows.filter((row) => row.total >= 1);
+
+  let completion = null;
+  if (completeLists.length > 0) {
+    completion = {
+      kind: 'complete',
+      lists: completeLists.map((row) => ({
+        id: row.id,
+        name: row.name,
+        done: row.done,
+        total: row.total
+      }))
+    };
+  } else if (nonEmptyLists.length > 0) {
+    const highest = [...nonEmptyLists].sort((a, b) => {
+      if (b.ratio !== a.ratio) return b.ratio - a.ratio;
+      return a.name.localeCompare(b.name);
+    })[0];
+    completion = {
+      kind: 'highest',
+      list: {
+        id: highest.id,
+        name: highest.name,
+        done: highest.done,
+        total: highest.total,
+        percent: highest.percent
+      }
+    };
+  }
+
+  const pendingLists = rows.filter((row) => row.remaining > 0);
+  const mostPendingRow =
+    pendingLists.length > 0
+      ? [...pendingLists].sort((a, b) => {
+          if (b.remaining !== a.remaining) return b.remaining - a.remaining;
+          return a.name.localeCompare(b.name);
+        })[0]
+      : null;
+
+  const mostPending = mostPendingRow
+    ? {
+        id: mostPendingRow.id,
+        name: mostPendingRow.name,
+        remaining: mostPendingRow.remaining,
+        percent: mostPendingRow.percent
+      }
+    : null;
+
+  const highestWorkloadRow =
+    nonEmptyLists.length > 0
+      ? [...nonEmptyLists].sort((a, b) => {
+          if (b.total !== a.total) return b.total - a.total;
+          return a.name.localeCompare(b.name);
+        })[0]
+      : null;
+
+  const highestWorkload = highestWorkloadRow
+    ? {
+        id: highestWorkloadRow.id,
+        name: highestWorkloadRow.name,
+        total: highestWorkloadRow.total,
+        cards: highestWorkloadRow.cards,
+        percent: highestWorkloadRow.percent
+      }
+    : null;
+
+  if (!completion && !mostPending && !highestWorkload) {
+    return null;
+  }
+
+  return {
+    completion,
+    mostPending,
+    highestWorkload
+  };
 }
 
 export function progressByMember(data) {

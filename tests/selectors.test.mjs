@@ -7,6 +7,8 @@ import {
   incompleteCards,
   incompleteSummary,
   incompleteTakeaways,
+  listInsights,
+  listRows,
   memberInsights,
   memberRows,
   overallTotals,
@@ -14,6 +16,7 @@ import {
   progressByList,
   progressByMember
 } from '../src/dashboard/selectors.js';
+import { sanitizeSettings } from '../src/dashboard/settings/sanitize.js';
 
 function makeItems(completeCount, incompleteCount) {
   const items = [];
@@ -538,6 +541,177 @@ test('incompleteTakeaways handles 1, 2, and 3 tied highest-pending cards', () =>
   });
 });
 
+test('listRows ignores cards in unknown lists, excludes checklist-less cards from card count, and preserves empty lists', () => {
+  const board = {
+    board: { id: 'b1', name: 'Lists Test' },
+    lists: [
+      { id: 'l2', name: 'Empty List', pos: 20 },
+      { id: 'l1', name: 'Active List', pos: 10 }
+    ],
+    members: [],
+    cards: [
+      {
+        id: 'c1',
+        name: 'Valid card',
+        idList: 'l1',
+        idMembers: [],
+        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 3) }]
+      },
+      {
+        id: 'c2',
+        name: 'No checklists card',
+        idList: 'l1',
+        idMembers: [],
+        checklists: []
+      },
+      {
+        id: 'c3',
+        name: 'Orphan card',
+        idList: 'l-missing',
+        idMembers: [],
+        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(2, 2) }]
+      }
+    ]
+  };
+
+  assert.deepEqual(
+    listRows(board).map((l) => ({
+      name: l.name,
+      cards: l.cards,
+      total: l.total,
+      done: l.done,
+      remaining: l.remaining,
+      percent: l.percent
+    })),
+    [
+      { name: 'Active List', cards: 1, total: 4, done: 1, remaining: 3, percent: 25 },
+      { name: 'Empty List', cards: 0, total: 0, done: 0, remaining: 0, percent: 0 }
+    ]
+  );
+});
+
+test('listInsights handles 0, 1, 2, 3 complete lists, ties, single list, all complete, and all empty lists', () => {
+  // All lists have zero items -> null
+  assert.equal(
+    listInsights({
+      lists: [{ id: 'l1', name: 'Empty', pos: 1 }],
+      cards: []
+    }),
+    null
+  );
+
+  // Single incomplete list
+  const singleIncomplete = listInsights({
+    lists: [{ id: 'l1', name: 'Backlog', pos: 1 }],
+    cards: [
+      {
+        id: 'c1',
+        name: 'Task',
+        idList: 'l1',
+        idMembers: [],
+        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 3) }]
+      }
+    ]
+  });
+  assert.deepEqual(singleIncomplete, {
+    completion: {
+      kind: 'highest',
+      list: { id: 'l1', name: 'Backlog', done: 1, total: 4, percent: 25 }
+    },
+    mostPending: { id: 'l1', name: 'Backlog', remaining: 3, percent: 25 },
+    highestWorkload: { id: 'l1', name: 'Backlog', total: 4, cards: 1, percent: 25 }
+  });
+
+  // Zero complete lists with ties across highest progress, most pending, and workload
+  const zeroCompleteTies = listInsights({
+    lists: [
+      { id: 'l-b', name: 'Beta', pos: 1 },
+      { id: 'l-a', name: 'Alpha', pos: 2 }
+    ],
+    cards: [
+      {
+        id: 'c1',
+        name: 'B1',
+        idList: 'l-b',
+        idMembers: [],
+        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(2, 2) }]
+      },
+      {
+        id: 'c2',
+        name: 'A1',
+        idList: 'l-a',
+        idMembers: [],
+        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(2, 2) }]
+      }
+    ]
+  });
+  assert.equal(zeroCompleteTies.completion.kind, 'highest');
+  assert.equal(zeroCompleteTies.completion.list.name, 'Alpha');
+  assert.equal(zeroCompleteTies.mostPending.name, 'Alpha');
+  assert.equal(zeroCompleteTies.highestWorkload.name, 'Alpha');
+
+  // 1, 2, 3 complete lists (all complete -> mostPending is null)
+  const makeCompleteList = (id, name, pos, items) => ({
+    list: { id, name, pos },
+    card: {
+      id: `card-${id}`,
+      name: `Card ${id}`,
+      idList: id,
+      idMembers: [],
+      checklists: [{ id: `cl-${id}`, name: 'CL', items: makeItems(items, 0) }]
+    }
+  });
+
+  const c1 = makeCompleteList('l1', 'List 1', 1, 2);
+  const c2 = makeCompleteList('l2', 'List 2', 2, 3);
+  const c3 = makeCompleteList('l3', 'List 3', 3, 4);
+
+  const oneComplete = listInsights({ lists: [c1.list], cards: [c1.card] });
+  assert.equal(oneComplete.completion.kind, 'complete');
+  assert.equal(oneComplete.completion.lists.length, 1);
+  assert.equal(oneComplete.mostPending, null);
+
+  const twoComplete = listInsights({
+    lists: [c1.list, c2.list],
+    cards: [c1.card, c2.card]
+  });
+  assert.equal(twoComplete.completion.lists.length, 2);
+
+  const threeComplete = listInsights({
+    lists: [c1.list, c2.list, c3.list],
+    cards: [c1.card, c2.card, c3.card]
+  });
+  assert.deepEqual(
+    threeComplete.completion.lists.map((l) => l.name),
+    ['List 1', 'List 2', 'List 3']
+  );
+  assert.equal(threeComplete.mostPending, null);
+});
+
+test('sanitizeSettings rejects malformed, hostile, and unknown inputs and accepts valid settings', () => {
+  const defaults = { defaultView: 'overview', autoRefresh: true };
+
+  assert.deepEqual(sanitizeSettings(null), defaults);
+  assert.deepEqual(sanitizeSettings(undefined), defaults);
+  assert.deepEqual(sanitizeSettings([]), defaults);
+  assert.deepEqual(sanitizeSettings(42), defaults);
+  assert.deepEqual(sanitizeSettings('not json'), defaults);
+  assert.deepEqual(sanitizeSettings('{"defaultView":"settings","autoRefresh":false}'), {
+    defaultView: 'overview',
+    autoRefresh: false
+  });
+  assert.deepEqual(sanitizeSettings('x'.repeat(5000)), defaults);
+  assert.deepEqual(
+    sanitizeSettings('{"__proto__":{"polluted":true},"defaultView":"by-list","autoRefresh":"yes","extra":123}'),
+    { defaultView: 'by-list', autoRefresh: true }
+  );
+  assert.equal(({}).polluted, undefined);
+  assert.deepEqual(
+    sanitizeSettings({ defaultView: 'incomplete-work', autoRefresh: false, extraKey: 'ignored' }),
+    { defaultView: 'incomplete-work', autoRefresh: false }
+  );
+});
+
 test('default stub reconciles across Overview, By Member, and Incomplete Work', async () => {
   const stub = await getStubOverviewData();
   assert.equal(stub.board.name, 'Product Board');
@@ -552,9 +726,9 @@ test('default stub reconciles across Overview, By Member, and Incomplete Work', 
   assert.deepEqual(
     progressByList(stub).map((l) => [l.name, l.completed, l.total, l.percent]),
     [
-      ['To Do', 8, 20, 40],
-      ['In Progress', 26, 43, 60],
-      ['Review', 18, 35, 51],
+      ['To Do', 18, 34, 53],
+      ['In Progress', 21, 36, 58],
+      ['Review', 13, 28, 46],
       ['Done', 26, 26, 100]
     ]
   );

@@ -42,8 +42,9 @@ export function renderInsightPanel({ title, icon = 'barChart', tiles }) {
   header.appendChild(titleWrap);
   section.appendChild(header);
 
+  const countClass = `insight-tiles-grid--count-${Math.min(3, Math.max(1, tiles.length))}`;
   const grid = document.createElement('div');
-  grid.className = 'insight-tiles-grid';
+  grid.className = `insight-tiles-grid ${countClass}`;
   for (const tileData of tiles) {
     grid.appendChild(renderInsightTile(tileData));
   }

@@ -9,7 +9,7 @@
     "build": "vite build",
     "postbuild": "node scripts/check-safety.mjs --dist",
     "preview": "vite preview",
-    "test": "node --test tests/selectors.test.mjs tests/stub-invariants.test.mjs"
+    "test": "node --test tests/normalize.test.mjs tests/selectors.test.mjs tests/stub-invariants.test.mjs"
   },
   "devDependencies": {
     "vite": "^6.0.0"

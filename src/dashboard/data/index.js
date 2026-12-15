@@ -5,19 +5,17 @@
  * Data Contract:
  * getOverviewData(): Promise<{
  *   board: { id: string, name: string },
- *   lists: Array<{ id: string, name: string, pos: number }>, // open lists only, in board order
+ *   lists: Array<{ id: string, name: string }>, // open lists in board order (array order is the order; no pos)
  *   members: Array<{ id: string, fullName: string, initials: string }>,
  *   cards: Array<{
  *     id: string,
  *     name: string,
  *     idList: string,
  *     idMembers: string[],
- *     checklists: Array<{
- *       id: string,
- *       name: string,
- *       items: Array<{ id: string, state: 'complete' | 'incomplete' }>
- *     }>
- *   }> // open cards only
+ *     itemsTotal: number,
+ *     itemsDone: number
+ *   }>, // only cards with itemsTotal >= 1
+ *   meta: { truncated: boolean, skippedCards: number }
  * }>
  *
  * openCard(cardId: string): Promise<void>

@@ -143,7 +143,31 @@ export function renderFilteredEmptyState({ onClear }) {
   return box;
 }
 
-export function renderErrorState({ message, onRetry }) {
+export function renderMetaNotice({ truncated, skippedCards } = {}) {
+  const messages = [];
+  if (skippedCards > 0) {
+    messages.push(CONFIG.copy.notices.skippedCards);
+  }
+  if (truncated) {
+    messages.push(CONFIG.copy.notices.truncated);
+  }
+  if (messages.length === 0) return null;
+
+  const box = document.createElement('div');
+  box.className = 'data-notice';
+  box.setAttribute('role', 'status');
+
+  for (const msg of messages) {
+    const p = document.createElement('p');
+    p.className = 'data-notice-text';
+    p.textContent = msg;
+    box.appendChild(p);
+  }
+
+  return box;
+}
+
+export function renderErrorState({ message, showRetry = true, onRetry }) {
   const box = document.createElement('section');
   box.className = 'state-panel state-panel--error';
   box.setAttribute('role', 'alert');
@@ -160,14 +184,16 @@ export function renderErrorState({ message, onRetry }) {
   desc.textContent = message || CONFIG.copy.errorFallback;
   box.appendChild(desc);
 
-  const retryBtn = document.createElement('button');
-  retryBtn.type = 'button';
-  retryBtn.className = 'retry-btn';
-  retryBtn.textContent = CONFIG.copy.retryLabel;
-  retryBtn.addEventListener('click', () => {
-    onRetry();
-  });
-  box.appendChild(retryBtn);
+  if (showRetry) {
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'retry-btn';
+    retryBtn.textContent = CONFIG.copy.retryLabel;
+    retryBtn.addEventListener('click', () => {
+      onRetry();
+    });
+    box.appendChild(retryBtn);
+  }
 
   return box;
 }

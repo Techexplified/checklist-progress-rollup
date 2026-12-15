@@ -24,6 +24,9 @@ export function createStore(initialState = {}) {
     status: 'loading', // 'loading' | 'ready' | 'empty' | 'error'
     isRefreshing: false,
     data: null,
+    meta: { truncated: false, skippedCards: 0 },
+    lastUpdated: null,
+    errorCode: '',
     errorMessage: '',
     autoRefreshError: '',
     announcement: '',

@@ -1,5 +1,18 @@
 import { CONFIG } from '../config.js';
 import { createIcon } from '../icons.js';
+import { formatTemplate } from './format.js';
+
+function formatUpdatedTime(timestamp) {
+  if (!timestamp) return '';
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(new Date(timestamp));
+  } catch {
+    return '';
+  }
+}
 
 export function renderHeader({
   title,
@@ -8,6 +21,7 @@ export function renderHeader({
   boardName,
   isRefreshing,
   isLoading,
+  lastUpdated,
   autoRefreshError,
   onRefresh
 }) {
@@ -67,6 +81,16 @@ export function renderHeader({
     errSpan.setAttribute('role', 'status');
     errSpan.textContent = autoRefreshError;
     actions.appendChild(errSpan);
+  } else if (lastUpdated) {
+    const timeText = formatUpdatedTime(lastUpdated);
+    if (timeText) {
+      const updatedSpan = document.createElement('span');
+      updatedSpan.className = 'header-updated-at';
+      updatedSpan.textContent = formatTemplate(CONFIG.copy.updatedAtLabel, {
+        time: timeText
+      });
+      actions.appendChild(updatedSpan);
+    }
   }
 
   const busy = Boolean(isRefreshing || isLoading);

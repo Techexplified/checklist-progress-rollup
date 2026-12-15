@@ -1,5 +1,6 @@
 import { initTrello } from '../trello/client.js';
 import { CONFIG } from './config.js';
+import { ERROR_CODES } from './data/errors.js';
 import { getOverviewData, openCard } from './data/index.js';
 import {
   assignedMembersForFilter,
@@ -41,6 +42,7 @@ import {
   renderErrorState,
   renderFilteredEmptyState,
   renderLoadingState,
+  renderMetaNotice,
   renderNoListsState,
   renderNoMembersState
 } from './ui/states.js';
@@ -832,12 +834,23 @@ function bootstrap() {
     }, safeDelay);
   }
 
+  function resolveErrorInfo(err) {
+    const code = typeof err?.code === 'string' ? err.code : '';
+    const mappedMessage = code && CONFIG.copy.errors[code] ? CONFIG.copy.errors[code] : '';
+    return {
+      errorCode: code,
+      errorMessage: mappedMessage || err?.message || CONFIG.copy.errorFallback
+    };
+  }
+
   function handleOpenCard(cardId) {
     openCard(cardId).catch((err) => {
+      const info = resolveErrorInfo(err);
       store.setState({
         status: 'error',
         isRefreshing: false,
-        errorMessage: err?.message || CONFIG.copy.errorFallback,
+        errorCode: info.errorCode,
+        errorMessage: info.errorMessage,
         announcement: CONFIG.copy.errorAnnouncement
       });
     });
@@ -856,7 +869,7 @@ function bootstrap() {
     store.setState({
       status: keepVisibleData ? current.status : 'loading',
       isRefreshing: true,
-      ...(isAuto ? {} : { errorMessage: '', autoRefreshError: '' }),
+      ...(isAuto ? {} : { errorCode: '', errorMessage: '', autoRefreshError: '' }),
       announcement: isRefresh && !isAuto ? CONFIG.copy.refreshingAnnouncement : ''
     });
 
@@ -867,12 +880,16 @@ function bootstrap() {
         const totals = overallTotals(data);
         const nextStatus = totals.total === 0 ? 'empty' : 'ready';
         const reconciled = reconcileFilters(data, latest);
-        lastLoadCompletedAt = Date.now();
+        const now = Date.now();
+        lastLoadCompletedAt = now;
 
         store.setState({
           status: nextStatus,
           isRefreshing: false,
           data,
+          meta: data?.meta || { truncated: false, skippedCards: 0 },
+          lastUpdated: now,
+          errorCode: '',
           errorMessage: '',
           autoRefreshError: '',
           announcement: isRefresh && !isAuto ? CONFIG.copy.refreshedAnnouncement : '',
@@ -892,10 +909,12 @@ function bootstrap() {
             autoRefreshError: CONFIG.copy.autoRefreshError
           });
         } else {
+          const info = resolveErrorInfo(err);
           store.setState({
             status: 'error',
             isRefreshing: false,
-            errorMessage: err?.message || CONFIG.copy.errorFallback,
+            errorCode: info.errorCode,
+            errorMessage: info.errorMessage,
             autoRefreshError: '',
             announcement: CONFIG.copy.errorAnnouncement
           });
@@ -957,12 +976,25 @@ function bootstrap() {
     }
   }
 
+  function handleWindowFocus() {
+    const state = store.getState();
+    if (!state.settingsReady) return;
+    if (state.isRefreshing || state.status === 'loading') return;
+    if (state.lastUpdated === null) return;
+
+    const elapsed = Date.now() - state.lastUpdated;
+    if (elapsed > CONFIG.staleAfterMs) {
+      loadData({ isRefresh: true, isAuto: Boolean(state.data) });
+    }
+  }
+
   function cleanup() {
     clearAutoRefreshTimer();
     clearSavedBannerTimer();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
+    window.removeEventListener('focus', handleWindowFocus);
   }
 
   function render(state) {
@@ -998,6 +1030,7 @@ function bootstrap() {
         boardName: state.data?.board?.name || '',
         isRefreshing: state.isRefreshing,
         isLoading: state.status === 'loading' || !state.settingsReady,
+        lastUpdated: state.lastUpdated,
         autoRefreshError: state.autoRefreshError,
         onRefresh: () => {
           loadData({ isRefresh: true, isAuto: false });
@@ -1045,48 +1078,56 @@ function bootstrap() {
       content.appendChild(
         renderErrorState({
           message: state.errorMessage,
+          showRetry: state.errorCode !== ERROR_CODES.NOT_IN_TRELLO,
           onRetry: () => {
             loadData({ isRefresh: true, isAuto: false });
           }
         })
       );
-    } else if (state.view === 'by-list' && state.data) {
-      content.appendChild(
-        renderByListContent({
-          data: state.data,
-          listPage: state.listPage,
-          store
-        })
-      );
-    } else if (state.status === 'empty' || !state.data) {
-      content.appendChild(renderEmptyState());
-    } else if (state.view === 'by-member') {
-      content.appendChild(
-        renderByMemberContent({
-          data: state.data,
-          filters: state.memberFilters,
-          store
-        })
-      );
-    } else if (state.view === 'incomplete-work') {
-      content.appendChild(
-        renderIncompleteWorkContent({
-          data: state.data,
-          filters: state.incompleteFilters,
-          store,
-          onOpenCard: handleOpenCard
-        })
-      );
     } else {
-      content.appendChild(
-        renderOverviewContent({
-          data: state.data,
-          onViewAllIncomplete: () => {
-            store.setView(CONFIG.viewAllTargets.incompleteCards);
-          },
-          onOpenCard: handleOpenCard
-        })
-      );
+      const metaNotice = state.data ? renderMetaNotice(state.meta) : null;
+      if (metaNotice) {
+        content.appendChild(metaNotice);
+      }
+
+      if (state.view === 'by-list' && state.data) {
+        content.appendChild(
+          renderByListContent({
+            data: state.data,
+            listPage: state.listPage,
+            store
+          })
+        );
+      } else if (state.status === 'empty' || !state.data) {
+        content.appendChild(renderEmptyState());
+      } else if (state.view === 'by-member') {
+        content.appendChild(
+          renderByMemberContent({
+            data: state.data,
+            filters: state.memberFilters,
+            store
+          })
+        );
+      } else if (state.view === 'incomplete-work') {
+        content.appendChild(
+          renderIncompleteWorkContent({
+            data: state.data,
+            filters: state.incompleteFilters,
+            store,
+            onOpenCard: handleOpenCard
+          })
+        );
+      } else {
+        content.appendChild(
+          renderOverviewContent({
+            data: state.data,
+            onViewAllIncomplete: () => {
+              store.setView(CONFIG.viewAllTargets.incompleteCards);
+            },
+            onOpenCard: handleOpenCard
+          })
+        );
+      }
     }
 
     main.appendChild(content);
@@ -1133,6 +1174,7 @@ function bootstrap() {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleVisibilityChange);
   }
+  window.addEventListener('focus', handleWindowFocus);
   window.addEventListener('pagehide', cleanup);
   window.addEventListener('unload', cleanup);
 

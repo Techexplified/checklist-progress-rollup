@@ -8,38 +8,24 @@ function computePercent(completed, total) {
   return Math.round((completed / total) * 100);
 }
 
-function countCardItems(card) {
-  const checklists = Array.isArray(card?.checklists) ? card.checklists : [];
-  let completed = 0;
-  let total = 0;
-
-  for (const checklist of checklists) {
-    const items = Array.isArray(checklist?.items) ? checklist.items : [];
-    for (const item of items) {
-      total += 1;
-      if (item?.state === 'complete') {
-        completed += 1;
-      }
-    }
+function readCardCounts(card) {
+  const rawTotal = Number(card?.itemsTotal);
+  const rawDone = Number(card?.itemsDone);
+  if (!Number.isFinite(rawTotal) || rawTotal <= 0) {
+    return { total: 0, completed: 0 };
   }
-
-  return { completed, total };
+  const total = Math.floor(rawTotal);
+  const safeDone = Number.isFinite(rawDone) && rawDone > 0 ? Math.floor(rawDone) : 0;
+  const completed = Math.min(safeDone, total);
+  return { total, completed };
 }
 
-function sortedLists(lists) {
-  const safeLists = Array.isArray(lists) ? lists : [];
-  return safeLists
-    .map((list, idx) => ({ list, idx }))
-    .sort((a, b) => {
-      const posDiff = (a.list?.pos ?? 0) - (b.list?.pos ?? 0);
-      if (posDiff !== 0) return posDiff;
-      return a.idx - b.idx;
-    })
-    .map((entry) => entry.list);
+function getOrderedLists(data) {
+  return Array.isArray(data?.lists) ? data.lists : [];
 }
 
 function buildListMetaMap(data) {
-  const lists = sortedLists(data?.lists);
+  const lists = getOrderedLists(data);
   const map = new Map();
   lists.forEach((list, index) => {
     map.set(list.id, {
@@ -53,6 +39,7 @@ function buildListMetaMap(data) {
 function collectMemberAggregates(data) {
   const members = Array.isArray(data?.members) ? data.members : [];
   const cards = Array.isArray(data?.cards) ? data.cards : [];
+  const listMetaById = buildListMetaMap(data);
 
   // A card with several members counts its checklist items and assigned card count
   // toward each assigned member, so member totals may exceed overall board totals.
@@ -69,7 +56,8 @@ function collectMemberAggregates(data) {
   }
 
   for (const card of cards) {
-    const counts = countCardItems(card);
+    if (!listMetaById.has(card?.idList)) continue;
+    const counts = readCardCounts(card);
     if (counts.total === 0) continue;
 
     const assignedIds = new Set(Array.isArray(card?.idMembers) ? card.idMembers : []);
@@ -101,11 +89,13 @@ function collectIncompleteCards(data) {
 
   const items = [];
   for (const card of cards) {
-    const counts = countCardItems(card);
+    const listMeta = listMetaById.get(card?.idList);
+    if (!listMeta) continue;
+
+    const counts = readCardCounts(card);
     const remaining = counts.total - counts.completed;
     if (counts.total === 0 || remaining <= 0) continue;
 
-    const listMeta = listMetaById.get(card?.idList) || { name: '', listIndex: 0 };
     const ratio = computeRatio(counts.completed, counts.total);
     items.push({
       id: card.id,
@@ -128,11 +118,13 @@ function collectIncompleteCards(data) {
 
 export function overallTotals(data) {
   const cards = Array.isArray(data?.cards) ? data.cards : [];
+  const listMetaById = buildListMetaMap(data);
   let completed = 0;
   let total = 0;
 
   for (const card of cards) {
-    const counts = countCardItems(card);
+    if (!listMetaById.has(card?.idList)) continue;
+    const counts = readCardCounts(card);
     completed += counts.completed;
     total += counts.total;
   }
@@ -143,7 +135,7 @@ export function overallTotals(data) {
 }
 
 export function listRows(data) {
-  const lists = sortedLists(data?.lists);
+  const lists = getOrderedLists(data);
   const cards = Array.isArray(data?.cards) ? data.cards : [];
 
   const totalsByListId = new Map();
@@ -154,7 +146,7 @@ export function listRows(data) {
   for (const card of cards) {
     const bucket = totalsByListId.get(card?.idList);
     if (!bucket) continue;
-    const counts = countCardItems(card);
+    const counts = readCardCounts(card);
     if (counts.total === 0) continue;
     bucket.cards += 1;
     bucket.done += counts.completed;
@@ -171,7 +163,6 @@ export function listRows(data) {
     return {
       id: list.id,
       name: list.name || '',
-      pos: list.pos ?? index,
       listIndex: index,
       cards: bucket.cards,
       total,
@@ -328,13 +319,15 @@ export function memberInsights(data) {
   const members = Array.isArray(data?.members) ? data.members : [];
   const validMemberIds = new Set(members.map((m) => m.id));
   const cards = Array.isArray(data?.cards) ? data.cards : [];
+  const listMetaById = buildListMetaMap(data);
 
   let assignedItems = 0;
   let assignedCardCount = 0;
   let totalItems = 0;
 
   for (const card of cards) {
-    const counts = countCardItems(card);
+    if (!listMetaById.has(card?.idList)) continue;
+    const counts = readCardCounts(card);
     if (counts.total === 0) continue;
     totalItems += counts.total;
 
@@ -372,9 +365,13 @@ export function memberInsights(data) {
 export function assignedMembersForFilter(data) {
   const members = Array.isArray(data?.members) ? data.members : [];
   const cards = Array.isArray(data?.cards) ? data.cards : [];
+  const listMetaById = buildListMetaMap(data);
   const assignedIds = new Set();
 
   for (const card of cards) {
+    if (!listMetaById.has(card?.idList)) continue;
+    const counts = readCardCounts(card);
+    if (counts.total === 0) continue;
     const idMembers = Array.isArray(card?.idMembers) ? card.idMembers : [];
     for (const memberId of idMembers) {
       assignedIds.add(memberId);

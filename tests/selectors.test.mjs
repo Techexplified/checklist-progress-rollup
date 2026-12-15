@@ -18,23 +18,23 @@ import {
 } from '../src/dashboard/selectors.js';
 import { sanitizeSettings } from '../src/dashboard/settings/sanitize.js';
 
-function makeItems(completeCount, incompleteCount) {
-  const items = [];
-  for (let i = 0; i < completeCount; i += 1) {
-    items.push({ id: `c-${i}`, state: 'complete' });
-  }
-  for (let i = 0; i < incompleteCount; i += 1) {
-    items.push({ id: `inc-${i}`, state: 'incomplete' });
-  }
-  return items;
+function makeCard(id, name, idList, idMembers, itemsDone, itemsTotal) {
+  return {
+    id,
+    name,
+    idList,
+    idMembers,
+    itemsTotal,
+    itemsDone
+  };
 }
 
 test('empty board returns zero totals, empty list progress, empty member rows, null insights/takeaways', () => {
   const board = {
     board: { id: 'b1', name: 'Empty Board' },
     lists: [
-      { id: 'l2', name: 'Second', pos: 20 },
-      { id: 'l1', name: 'First', pos: 10 }
+      { id: 'l1', name: 'First' },
+      { id: 'l2', name: 'Second' }
     ],
     members: [{ id: 'm1', fullName: 'Alex', initials: 'AL' }],
     cards: []
@@ -66,17 +66,9 @@ test('empty board returns zero totals, empty list progress, empty member rows, n
 test('all complete board yields 100% overall, 0 remaining, and null takeaways', () => {
   const board = {
     board: { id: 'b1', name: 'Done Board' },
-    lists: [{ id: 'l1', name: 'Done', pos: 1 }],
+    lists: [{ id: 'l1', name: 'Done' }],
     members: [{ id: 'm1', fullName: 'Sam', initials: 'SM' }],
-    cards: [
-      {
-        id: 'c1',
-        name: 'Ship release',
-        idList: 'l1',
-        idMembers: ['m1'],
-        checklists: [{ id: 'cl1', name: 'Tasks', items: makeItems(5, 0) }]
-      }
-    ]
+    cards: [makeCard('c1', 'Ship release', 'l1', ['m1'], 5, 5)]
   };
 
   assert.deepEqual(overallTotals(board), {
@@ -100,23 +92,15 @@ test('all complete board yields 100% overall, 0 remaining, and null takeaways', 
   assert.equal(incompleteTakeaways(board), null);
 });
 
-test('zero items across checklists guard division by zero and exclude members without items', () => {
+test('zero items across cards guard division by zero and exclude members without items', () => {
   const board = {
     board: { id: 'b1', name: 'Zero Items' },
-    lists: [{ id: 'l1', name: 'To Do', pos: 1 }],
+    lists: [{ id: 'l1', name: 'To Do' }],
     members: [
       { id: 'm1', fullName: 'Priya', initials: 'PR' },
       { id: 'm2', fullName: 'Idle Member', initials: 'IM' }
     ],
-    cards: [
-      {
-        id: 'c1',
-        name: 'Empty checklist card',
-        idList: 'l1',
-        idMembers: ['m1'],
-        checklists: [{ id: 'cl1', name: 'Empty', items: [] }]
-      }
-    ]
+    cards: [makeCard('c1', 'Empty checklist card', 'l1', ['m1'], 0, 0)]
   };
 
   assert.deepEqual(overallTotals(board), {
@@ -130,29 +114,17 @@ test('zero items across checklists guard division by zero and exclude members wi
   assert.equal(memberInsights(board), null);
 });
 
-test('card with no checklists is ignored cleanly and members without items are excluded', () => {
+test('zero-item card is ignored cleanly and members without items are excluded', () => {
   const board = {
-    board: { id: 'b1', name: 'No Checklist Card' },
-    lists: [{ id: 'l1', name: 'To Do', pos: 1 }],
+    board: { id: 'b1', name: 'Zero Item Card' },
+    lists: [{ id: 'l1', name: 'To Do' }],
     members: [
       { id: 'm1', fullName: 'Jordan', initials: 'JD' },
       { id: 'm2', fullName: 'No Items Member', initials: 'NI' }
     ],
     cards: [
-      {
-        id: 'c1',
-        name: 'Notes only card',
-        idList: 'l1',
-        idMembers: ['m2'],
-        checklists: []
-      },
-      {
-        id: 'c2',
-        name: 'Actionable card',
-        idList: 'l1',
-        idMembers: ['m1'],
-        checklists: [{ id: 'cl1', name: 'Steps', items: makeItems(1, 2) }]
-      }
+      makeCard('c1', 'Notes only card', 'l1', ['m2'], 0, 0),
+      makeCard('c2', 'Actionable card', 'l1', ['m1'], 1, 3)
     ]
   };
 
@@ -167,10 +139,9 @@ test('card with no checklists is ignored cleanly and members without items are e
   assert.equal(mRows.length, 1);
   assert.equal(mRows[0].fullName, 'Jordan');
 
-  // assignedMembersForFilter includes any member with at least one card
   assert.deepEqual(
     assignedMembersForFilter(board).map((m) => m.fullName),
-    ['Jordan', 'No Items Member']
+    ['Jordan']
   );
 
   const incomplete = incompleteCards(board);
@@ -181,26 +152,14 @@ test('card with no checklists is ignored cleanly and members without items are e
 test('multi-member card counts toward each member while insights count distinct assigned items and cards', () => {
   const board = {
     board: { id: 'b1', name: 'Shared Card' },
-    lists: [{ id: 'l1', name: 'In Progress', pos: 1 }],
+    lists: [{ id: 'l1', name: 'In Progress' }],
     members: [
       { id: 'm1', fullName: 'Sparsh', initials: 'SP' },
       { id: 'm2', fullName: 'Akash', initials: 'AK' }
     ],
     cards: [
-      {
-        id: 'c1',
-        name: 'Pair programming',
-        idList: 'l1',
-        idMembers: ['m1', 'm2', 'm1'],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(2, 2) }]
-      },
-      {
-        id: 'c2',
-        name: 'Unassigned task',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(1, 1) }]
-      }
+      makeCard('c1', 'Pair programming', 'l1', ['m1', 'm2', 'm1'], 2, 4),
+      makeCard('c2', 'Unassigned task', 'l1', [], 1, 2)
     ]
   };
 
@@ -235,45 +194,19 @@ test('multi-member card counts toward each member while insights count distinct 
 });
 
 test('memberRows sorts by raw ratio and breaks ties in every sort mode', () => {
-  // 1/3 (~0.3333) and 10/30 (~0.3333) tie on ratio; 34/100 (0.34) rounds to 34%,
-  // 1/3 (0.3333) vs 33/100 (0.33) both round near 33% but differ by raw ratio.
   const board = {
     board: { id: 'b1', name: 'Member Sorts' },
-    lists: [{ id: 'l1', name: 'To Do', pos: 1 }],
+    lists: [{ id: 'l1', name: 'To Do' }],
     members: [
       { id: 'm-z', fullName: 'Zoe', initials: 'ZO' },
       { id: 'm-a', fullName: 'Aria', initials: 'AR' },
       { id: 'm-b', fullName: 'Bram', initials: 'BR' }
     ],
     cards: [
-      {
-        id: 'c-z',
-        name: 'Task Z',
-        idList: 'l1',
-        idMembers: ['m-z'],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(33, 67) }] // 0.33, rem 67, 1 card
-      },
-      {
-        id: 'c-a',
-        name: 'Task A',
-        idList: 'l1',
-        idMembers: ['m-a'],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(1, 2) }] // 0.3333, rem 2, 1 card
-      },
-      {
-        id: 'c-b1',
-        name: 'Task B1',
-        idList: 'l1',
-        idMembers: ['m-b'],
-        checklists: [{ id: 'cl3', name: 'CL', items: makeItems(1, 2) }] // 0.3333, rem 2
-      },
-      {
-        id: 'c-b2',
-        name: 'Task B2',
-        idList: 'l1',
-        idMembers: ['m-b'],
-        checklists: [{ id: 'cl4', name: 'CL', items: makeItems(1, 2) }] // total 2/6 = 0.3333, rem 4, 2 cards
-      }
+      makeCard('c-z', 'Task Z', 'l1', ['m-z'], 33, 100),
+      makeCard('c-a', 'Task A', 'l1', ['m-a'], 1, 3),
+      makeCard('c-b1', 'Task B1', 'l1', ['m-b'], 1, 3),
+      makeCard('c-b2', 'Task B2', 'l1', ['m-b'], 1, 3)
     ]
   };
 
@@ -298,7 +231,6 @@ test('memberRows sorts by raw ratio and breaks ties in every sort mode', () => {
     ['Bram', 'Aria', 'Zoe']
   );
 
-  // Search trimming and case-insensitivity
   assert.deepEqual(
     memberRows(board, { search: '  aR  ' }).map((m) => m.fullName),
     ['Aria']
@@ -309,35 +241,17 @@ test('incompleteCards supports list + member filters, trimmed search on card nam
   const board = {
     board: { id: 'b1', name: 'Filter Board' },
     lists: [
-      { id: 'l1', name: 'To Do', pos: 1 },
-      { id: 'l2', name: 'Review', pos: 2 }
+      { id: 'l1', name: 'To Do' },
+      { id: 'l2', name: 'Review' }
     ],
     members: [
       { id: 'm1', fullName: 'Sparsh', initials: 'SP' },
       { id: 'm2', fullName: 'Dev', initials: 'DT' }
     ],
     cards: [
-      {
-        id: 'c-b',
-        name: 'Beta task',
-        idList: 'l1',
-        idMembers: ['m1'],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 3) }] // 25%, rem 3
-      },
-      {
-        id: 'c-a',
-        name: 'Alpha task',
-        idList: 'l1',
-        idMembers: ['m1'],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(2, 3) }] // 40%, rem 3
-      },
-      {
-        id: 'c-c',
-        name: 'Gamma review',
-        idList: 'l2',
-        idMembers: ['m2'],
-        checklists: [{ id: 'cl3', name: 'CL', items: makeItems(1, 1) }] // 50%, rem 1
-      }
+      makeCard('c-b', 'Beta task', 'l1', ['m1'], 1, 4),
+      makeCard('c-a', 'Alpha task', 'l1', ['m1'], 2, 5),
+      makeCard('c-c', 'Gamma review', 'l2', ['m2'], 1, 2)
     ]
   };
 
@@ -362,18 +276,12 @@ test('incompleteCards supports list + member filters, trimmed search on card nam
     ['Alpha task', 'Beta task', 'Gamma review']
   );
 
-  // List + member filter together, plus search matching card name only
   assert.deepEqual(
     incompleteCards(board, { listId: 'l1', memberId: 'm1', search: '  BETA ' }).map((c) => c.name),
     ['Beta task']
   );
-  // Search matching member name should NOT match card name
-  assert.deepEqual(
-    incompleteCards(board, { search: 'Sparsh' }),
-    []
-  );
+  assert.deepEqual(incompleteCards(board, { search: 'Sparsh' }), []);
 
-  // Summary reflects list + member scope (not search)
   assert.deepEqual(incompleteSummary(board, { listId: 'l1', memberId: 'm1' }), {
     cardCount: 2,
     total: 9,
@@ -418,17 +326,9 @@ test('paginate clamps out-of-range pages and handles empty arrays', () => {
 test('no members board returns empty member filter options and null memberInsights', () => {
   const board = {
     board: { id: 'b1', name: 'No Members' },
-    lists: [{ id: 'l1', name: 'To Do', pos: 1 }],
+    lists: [{ id: 'l1', name: 'To Do' }],
     members: [],
-    cards: [
-      {
-        id: 'c1',
-        name: 'Solo card',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 2) }]
-      }
-    ]
+    cards: [makeCard('c1', 'Solo card', 'l1', [], 1, 3)]
   };
 
   assert.deepEqual(assignedMembersForFilter(board), []);
@@ -439,17 +339,9 @@ test('no members board returns empty member filter options and null memberInsigh
 test('single-member insights reports single member and single card counts cleanly', () => {
   const board = {
     board: { id: 'b1', name: 'One Member' },
-    lists: [{ id: 'l1', name: 'To Do', pos: 1 }],
+    lists: [{ id: 'l1', name: 'To Do' }],
     members: [{ id: 'm1', fullName: 'Solo', initials: 'SO' }],
-    cards: [
-      {
-        id: 'c1',
-        name: 'Only card',
-        idList: 'l1',
-        idMembers: ['m1'],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 1) }]
-      }
-    ]
+    cards: [makeCard('c1', 'Only card', 'l1', ['m1'], 1, 2)]
   };
 
   const insights = memberInsights(board);
@@ -461,21 +353,13 @@ test('single-member insights reports single member and single card counts cleanl
 test('incompleteTakeaways handles 1, 2, and 3 tied highest-pending cards', () => {
   const base = {
     board: { id: 'b1', name: 'Takeaways' },
-    lists: [{ id: 'l1', name: 'To Do', pos: 1 }],
+    lists: [{ id: 'l1', name: 'To Do' }],
     members: []
   };
 
   const one = incompleteTakeaways({
     ...base,
-    cards: [
-      {
-        id: 'c1',
-        name: 'Card One',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 4) }]
-      }
-    ]
+    cards: [makeCard('c1', 'Card One', 'l1', [], 1, 5)]
   });
   assert.deepEqual(one.highestPending, {
     maxRemaining: 4,
@@ -486,20 +370,8 @@ test('incompleteTakeaways handles 1, 2, and 3 tied highest-pending cards', () =>
   const two = incompleteTakeaways({
     ...base,
     cards: [
-      {
-        id: 'c2',
-        name: 'Zebra',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(0, 4) }]
-      },
-      {
-        id: 'c1',
-        name: 'Apple',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(1, 4) }]
-      }
+      makeCard('c2', 'Zebra', 'l1', [], 0, 4),
+      makeCard('c1', 'Apple', 'l1', [], 1, 5)
     ]
   });
   assert.deepEqual(two.highestPending, {
@@ -511,27 +383,9 @@ test('incompleteTakeaways handles 1, 2, and 3 tied highest-pending cards', () =>
   const three = incompleteTakeaways({
     ...base,
     cards: [
-      {
-        id: 'c3',
-        name: 'Gamma',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(0, 5) }]
-      },
-      {
-        id: 'c1',
-        name: 'Alpha',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(0, 5) }]
-      },
-      {
-        id: 'c2',
-        name: 'Beta',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl3', name: 'CL', items: makeItems(0, 5) }]
-      }
+      makeCard('c3', 'Gamma', 'l1', [], 0, 5),
+      makeCard('c1', 'Alpha', 'l1', [], 0, 5),
+      makeCard('c2', 'Beta', 'l1', [], 0, 5)
     ]
   });
   assert.deepEqual(three.highestPending, {
@@ -541,36 +395,18 @@ test('incompleteTakeaways handles 1, 2, and 3 tied highest-pending cards', () =>
   });
 });
 
-test('listRows ignores cards in unknown lists, excludes checklist-less cards from card count, and preserves empty lists', () => {
+test('listRows ignores cards in unknown lists, excludes zero-item cards, and preserves list array order', () => {
   const board = {
     board: { id: 'b1', name: 'Lists Test' },
     lists: [
-      { id: 'l2', name: 'Empty List', pos: 20 },
-      { id: 'l1', name: 'Active List', pos: 10 }
+      { id: 'l1', name: 'Active List' },
+      { id: 'l2', name: 'Empty List' }
     ],
     members: [],
     cards: [
-      {
-        id: 'c1',
-        name: 'Valid card',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 3) }]
-      },
-      {
-        id: 'c2',
-        name: 'No checklists card',
-        idList: 'l1',
-        idMembers: [],
-        checklists: []
-      },
-      {
-        id: 'c3',
-        name: 'Orphan card',
-        idList: 'l-missing',
-        idMembers: [],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(2, 2) }]
-      }
+      makeCard('c1', 'Valid card', 'l1', [], 1, 4),
+      makeCard('c2', 'Zero items card', 'l1', [], 0, 0),
+      makeCard('c3', 'Orphan card', 'l-missing', [], 2, 4)
     ]
   };
 
@@ -588,30 +424,29 @@ test('listRows ignores cards in unknown lists, excludes checklist-less cards fro
       { name: 'Empty List', cards: 0, total: 0, done: 0, remaining: 0, percent: 0 }
     ]
   );
+
+  // overallTotals and incompleteCards also ignore the orphan card
+  assert.deepEqual(overallTotals(board), {
+    total: 4,
+    completed: 1,
+    remaining: 3,
+    percent: 25
+  });
+  assert.equal(incompleteCards(board).length, 1);
 });
 
 test('listInsights handles 0, 1, 2, 3 complete lists, ties, single list, all complete, and all empty lists', () => {
-  // All lists have zero items -> null
   assert.equal(
     listInsights({
-      lists: [{ id: 'l1', name: 'Empty', pos: 1 }],
+      lists: [{ id: 'l1', name: 'Empty' }],
       cards: []
     }),
     null
   );
 
-  // Single incomplete list
   const singleIncomplete = listInsights({
-    lists: [{ id: 'l1', name: 'Backlog', pos: 1 }],
-    cards: [
-      {
-        id: 'c1',
-        name: 'Task',
-        idList: 'l1',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(1, 3) }]
-      }
-    ]
+    lists: [{ id: 'l1', name: 'Backlog' }],
+    cards: [makeCard('c1', 'Task', 'l1', [], 1, 4)]
   });
   assert.deepEqual(singleIncomplete, {
     completion: {
@@ -622,27 +457,14 @@ test('listInsights handles 0, 1, 2, 3 complete lists, ties, single list, all com
     highestWorkload: { id: 'l1', name: 'Backlog', total: 4, cards: 1, percent: 25 }
   });
 
-  // Zero complete lists with ties across highest progress, most pending, and workload
   const zeroCompleteTies = listInsights({
     lists: [
-      { id: 'l-b', name: 'Beta', pos: 1 },
-      { id: 'l-a', name: 'Alpha', pos: 2 }
+      { id: 'l-b', name: 'Beta' },
+      { id: 'l-a', name: 'Alpha' }
     ],
     cards: [
-      {
-        id: 'c1',
-        name: 'B1',
-        idList: 'l-b',
-        idMembers: [],
-        checklists: [{ id: 'cl1', name: 'CL', items: makeItems(2, 2) }]
-      },
-      {
-        id: 'c2',
-        name: 'A1',
-        idList: 'l-a',
-        idMembers: [],
-        checklists: [{ id: 'cl2', name: 'CL', items: makeItems(2, 2) }]
-      }
+      makeCard('c1', 'B1', 'l-b', [], 2, 4),
+      makeCard('c2', 'A1', 'l-a', [], 2, 4)
     ]
   });
   assert.equal(zeroCompleteTies.completion.kind, 'highest');
@@ -650,21 +472,9 @@ test('listInsights handles 0, 1, 2, 3 complete lists, ties, single list, all com
   assert.equal(zeroCompleteTies.mostPending.name, 'Alpha');
   assert.equal(zeroCompleteTies.highestWorkload.name, 'Alpha');
 
-  // 1, 2, 3 complete lists (all complete -> mostPending is null)
-  const makeCompleteList = (id, name, pos, items) => ({
-    list: { id, name, pos },
-    card: {
-      id: `card-${id}`,
-      name: `Card ${id}`,
-      idList: id,
-      idMembers: [],
-      checklists: [{ id: `cl-${id}`, name: 'CL', items: makeItems(items, 0) }]
-    }
-  });
-
-  const c1 = makeCompleteList('l1', 'List 1', 1, 2);
-  const c2 = makeCompleteList('l2', 'List 2', 2, 3);
-  const c3 = makeCompleteList('l3', 'List 3', 3, 4);
+  const c1 = { list: { id: 'l1', name: 'List 1' }, card: makeCard('card-l1', 'Card l1', 'l1', [], 2, 2) };
+  const c2 = { list: { id: 'l2', name: 'List 2' }, card: makeCard('card-l2', 'Card l2', 'l2', [], 3, 3) };
+  const c3 = { list: { id: 'l3', name: 'List 3' }, card: makeCard('card-l3', 'Card l3', 'l3', [], 4, 4) };
 
   const oneComplete = listInsights({ lists: [c1.list], cards: [c1.card] });
   assert.equal(oneComplete.completion.kind, 'complete');

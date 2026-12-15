@@ -14,6 +14,9 @@ export const CONFIG = {
     { id: 'settings', label: 'Settings', icon: 'settings', selectableAsDefault: false }
   ],
   defaultView: 'overview',
+  trelloCallTimeoutMs: 20000,
+  staleAfterMs: 15000,
+  maxCardsNotice: 1000,
   settingsDefaults: {
     defaultView: 'overview',
     autoRefresh: true,
@@ -110,6 +113,17 @@ export const CONFIG = {
     refreshedAnnouncement: 'Checklist progress updated.',
     errorAnnouncement: 'Failed to load checklist progress.',
     autoRefreshError: "Couldn't update. Try again.",
+    updatedAtLabel: 'Updated {time}',
+    errors: {
+      NOT_IN_TRELLO: 'Open this from a Trello board.',
+      TRELLO_TIMEOUT: 'Trello took too long to respond.',
+      TRELLO_UNAVAILABLE: "Couldn't read this board from Trello.",
+      BAD_DATA: 'Checklist counts are unavailable from Trello.'
+    },
+    notices: {
+      skippedCards: 'Some cards were skipped because Trello returned incomplete checklist data.',
+      truncated: 'This board has 1000 or more cards, so results may be incomplete.'
+    },
     emptyTitle: 'No checklist items on this board yet',
     emptyDescription: 'Add checklists to cards on this board to track progress by list and member.',
     noListsTitle: 'This board has no lists yet',

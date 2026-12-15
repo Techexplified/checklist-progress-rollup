@@ -1,35 +1,19 @@
-function buildItems(cardId, completedCount, totalCount) {
-  const items = [];
-  for (let i = 0; i < totalCount; i += 1) {
-    items.push({
-      id: `${cardId}-item-${i + 1}`,
-      state: i < completedCount ? 'complete' : 'incomplete'
-    });
-  }
-  return items;
-}
-
 function makeCard(id, name, idList, idMembers, completedCount, totalCount) {
   return {
     id,
     name,
     idList,
     idMembers,
-    checklists: [
-      {
-        id: `${id}-cl-1`,
-        name: 'Checklist',
-        items: buildItems(id, completedCount, totalCount)
-      }
-    ]
+    itemsTotal: totalCount,
+    itemsDone: completedCount
   };
 }
 
 const STUB_LISTS = [
-  { id: 'list-todo', name: 'To Do', pos: 100 },
-  { id: 'list-in-progress', name: 'In Progress', pos: 200 },
-  { id: 'list-review', name: 'Review', pos: 300 },
-  { id: 'list-done', name: 'Done', pos: 400 }
+  { id: 'list-todo', name: 'To Do' },
+  { id: 'list-in-progress', name: 'In Progress' },
+  { id: 'list-review', name: 'Review' },
+  { id: 'list-done', name: 'Done' }
 ];
 
 const STUB_MEMBERS = [
@@ -106,8 +90,7 @@ function buildManyStubBoard() {
       id: `many-list-${i + 1}`,
       name: isLong
         ? `Cross-Functional Release Readiness & Verification Stage ${i + 1} (Extended Name)`
-        : `Stage ${i + 1}`,
-      pos: (i + 1) * 100
+        : `Stage ${i + 1}`
     });
   }
 
@@ -133,7 +116,7 @@ function buildManyStubBoard() {
     const memberA = members[i % members.length];
     const memberB = members[(i + 5) % members.length];
     const total = 4 + (i % 9);
-    const completed = i % total; // strictly < total so all 40 cards have >= 1 incomplete item
+    const completed = i % total;
     const isLong = i < 4;
     const cardName = isLong
       ? `End-to-end multi-region failover validation and observability checklist item #${i + 1}`
@@ -158,7 +141,8 @@ function buildManyStubBoard() {
     },
     lists,
     members,
-    cards
+    cards,
+    meta: { truncated: false, skippedCards: 0 }
   };
 }
 
@@ -168,9 +152,9 @@ function buildHostileStubBoard() {
   const svgPayload = '<svg ' + 'on' + 'load=void(0)>';
 
   const lists = [
-    { id: 'hostile-l1', name: `Backlog ${imgPayload}`, pos: 100 },
-    { id: 'hostile-l2', name: `Review ${scriptPayload}`, pos: 200 },
-    { id: 'hostile-l3', name: `Done ${svgPayload}`, pos: 300 }
+    { id: 'hostile-l1', name: `Backlog ${imgPayload}` },
+    { id: 'hostile-l2', name: `Review ${scriptPayload}` },
+    { id: 'hostile-l3', name: `Done ${svgPayload}` }
   ];
 
   const members = [
@@ -191,7 +175,8 @@ function buildHostileStubBoard() {
     },
     lists,
     members,
-    cards
+    cards,
+    meta: { truncated: false, skippedCards: 0 }
   };
 }
 
@@ -203,7 +188,8 @@ function buildNoMembersStubBoard() {
     cards: [
       makeCard('nm-c1', 'Triage incoming support queue', 'list-todo', [], 1, 5),
       makeCard('nm-c2', 'Archive stale branches', 'list-done', [], 3, 3)
-    ]
+    ],
+    meta: { truncated: false, skippedCards: 0 }
   };
 }
 
@@ -217,7 +203,8 @@ function buildAllDoneStubBoard() {
       makeCard('ad-c2', 'Verify monitoring alerts', 'list-done', ['mem-akash'], 5, 5),
       makeCard('ad-c3', 'Send release notes', 'list-done', ['mem-rima'], 4, 4),
       makeCard('ad-c4', 'Close milestone sprint', 'list-done', ['mem-dev'], 3, 3)
-    ]
+    ],
+    meta: { truncated: false, skippedCards: 0 }
   };
 }
 
@@ -239,7 +226,8 @@ export function getOverviewData() {
       board: { id: 'board-product', name: 'Product Board' },
       lists: STUB_LISTS,
       members: STUB_MEMBERS,
-      cards: []
+      cards: [],
+      meta: { truncated: false, skippedCards: 0 }
     });
   }
 
@@ -263,11 +251,12 @@ export function getOverviewData() {
     board: { id: 'board-product', name: 'Product Board' },
     lists: STUB_LISTS,
     members: STUB_MEMBERS,
-    cards: STUB_CARDS
+    cards: STUB_CARDS,
+    meta: { truncated: false, skippedCards: 0 }
   });
 }
 
 export function openCard(_cardId) {
-  // TODO: no-op in stub mode; real implementation will call t.showCard(cardId).
+  // TODO: no-op in stub mode; real implementation calls t.showCard(cardId) + t.closeModal().
   return Promise.resolve();
 }

@@ -4,6 +4,7 @@ import { createIcon } from '../icons.js';
 export function renderSettingsPanel({
   settings,
   saveStatus,
+  isSignedOut = false,
   onChangeDefaultView,
   onToggleAutoRefresh,
   onRetrySave
@@ -96,6 +97,13 @@ export function renderSettingsPanel({
   descRefresh.textContent = CONFIG.copy.settings.autoRefreshDescription;
   textRefresh.appendChild(descRefresh);
 
+  if (!settings.autoRefresh) {
+    const offHint = document.createElement('p');
+    offHint.className = 'settings-row-hint';
+    offHint.textContent = CONFIG.copy.settings.autoRefreshOffHint;
+    textRefresh.appendChild(offHint);
+  }
+
   leftRefresh.appendChild(textRefresh);
   rowRefresh.appendChild(leftRefresh);
 
@@ -125,6 +133,13 @@ export function renderSettingsPanel({
 
   panel.appendChild(rowRefresh);
   container.appendChild(panel);
+
+  if (isSignedOut) {
+    const signInNote = document.createElement('p');
+    signInNote.className = 'settings-signin-note';
+    signInNote.textContent = CONFIG.copy.settings.signInNotice;
+    container.appendChild(signInNote);
+  }
 
   // Inline save status next to/below panel (aria-live)
   const statusBar = document.createElement('div');

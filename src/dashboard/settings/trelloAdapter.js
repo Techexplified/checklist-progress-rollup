@@ -2,33 +2,6 @@ import { CONFIG } from '../config.js';
 import { sanitizeSettings } from './sanitize.js';
 
 const STORAGE_VERSION = 1;
-const MAX_JSON_LENGTH = 4096;
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-function parseExistingRecord(raw) {
-  if (typeof raw === 'string') {
-    if (raw.length === 0 || raw.length > MAX_JSON_LENGTH) return {};
-    try {
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    return raw;
-  }
-  return {};
-}
-
-function copySafeOwnKeys(source) {
-  const out = {};
-  for (const key of Object.keys(source)) {
-    if (FORBIDDEN_KEYS.has(key)) continue;
-    out[key] = source[key];
-  }
-  return out;
-}
 
 export function createTrelloSettingsAdapter(t) {
   const storageKey = CONFIG.settingsStorage.storageKey;
@@ -46,31 +19,23 @@ export function createTrelloSettingsAdapter(t) {
       return Promise.resolve()
         .then(() => t.get('member', 'private', storageKey))
         .then((existingRaw) => {
-          const existingObj = parseExistingRecord(existingRaw);
-          const mergedSanitized = sanitizeSettings({
-            ...sanitizeSettings(existingObj),
-            ...safePatch
+          const existingSanitized = sanitizeSettings(existingRaw);
+          const merged = sanitizeSettings({
+            ...existingSanitized,
+            ...safePatch,
+            v: STORAGE_VERSION
           });
 
-          const compactPayload = {
+          const payload = {
             v: STORAGE_VERSION,
-            defaultView: mergedSanitized.defaultView,
-            autoRefresh: mergedSanitized.autoRefresh
+            defaultView: merged.defaultView,
+            autoRefresh: merged.autoRefresh
           };
 
-          const mergedPayload = {
-            ...copySafeOwnKeys(existingObj),
-            ...compactPayload
-          };
-
-          let jsonString = JSON.stringify(mergedPayload);
-          if (jsonString.length >= MAX_JSON_LENGTH) {
-            jsonString = JSON.stringify(compactPayload);
-          }
-
+          const jsonString = JSON.stringify(payload);
           return Promise.resolve()
             .then(() => t.set('member', 'private', storageKey, jsonString))
-            .then(() => mergedSanitized);
+            .then(() => merged);
         });
     }
   };

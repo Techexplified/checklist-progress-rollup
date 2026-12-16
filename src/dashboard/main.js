@@ -2,6 +2,7 @@ import { initTrello } from '../trello/client.js';
 import { CONFIG } from './config.js';
 import { ERROR_CODES } from './data/errors.js';
 import { getOverviewData, openCard } from './data/index.js';
+import { createRefreshScheduler } from './refresh-scheduler.js';
 import {
   assignedMembersForFilter,
   cardsWithMostIncomplete,
@@ -794,18 +795,10 @@ function bootstrap() {
 
   root.replaceChildren(shell, liveRegion);
 
-  let autoRefreshTimerId = null;
   let savedBannerTimerId = null;
   let saveRequestId = 0;
-  let lastLoadCompletedAt = 0;
+  let loadInFlight = false;
   let userNavigatedDuringStartup = false;
-
-  function clearAutoRefreshTimer() {
-    if (autoRefreshTimerId !== null) {
-      window.clearTimeout(autoRefreshTimerId);
-      autoRefreshTimerId = null;
-    }
-  }
 
   function clearSavedBannerTimer() {
     if (savedBannerTimerId !== null) {
@@ -814,25 +807,21 @@ function bootstrap() {
     }
   }
 
-  function scheduleAutoRefresh(delayMs = CONFIG.settingsDefaults.autoRefreshIntervalMs) {
-    clearAutoRefreshTimer();
-    const state = store.getState();
-    if (!state.settingsReady || !state.settings.autoRefresh) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
-
-    const safeDelay = Math.max(0, delayMs);
-    autoRefreshTimerId = window.setTimeout(() => {
-      autoRefreshTimerId = null;
-      const latest = store.getState();
-      if (!latest.settings.autoRefresh) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
-      if (latest.isRefreshing || latest.status === 'loading') {
-        scheduleAutoRefresh();
-        return;
-      }
-      loadData({ isRefresh: true, isAuto: true });
-    }, safeDelay);
-  }
+  const scheduler = createRefreshScheduler({
+    getState: () => {
+      const s = store.getState();
+      return {
+        autoRefresh: s.settingsReady && s.settings.autoRefresh,
+        loading: loadInFlight || s.isRefreshing || s.status === 'loading',
+        lastLoadedAt: s.lastUpdated
+      };
+    },
+    onRefresh: () => {
+      loadData({ isBackground: true });
+    },
+    intervalMs: CONFIG.settingsDefaults.autoRefreshIntervalMs,
+    staleAfterMs: CONFIG.staleAfterMs
+  });
 
   function resolveErrorInfo(err) {
     const code = typeof err?.code === 'string' ? err.code : '';
@@ -856,32 +845,35 @@ function bootstrap() {
     });
   }
 
-  function loadData({ isRefresh = false, isAuto = false } = {}) {
-    const current = store.getState();
-    if (current.isRefreshing || (isRefresh && current.status === 'loading')) {
+  function loadData({ isBackground = false } = {}) {
+    if (loadInFlight) {
       return;
     }
 
-    clearAutoRefreshTimer();
+    const current = store.getState();
+    loadInFlight = true;
+    scheduler.clear();
     const reqId = store.nextRequestId();
-    const keepVisibleData = isRefresh && Boolean(current.data);
+    const keepVisibleData = isBackground && Boolean(current.data);
 
     store.setState({
       status: keepVisibleData ? current.status : 'loading',
       isRefreshing: true,
-      ...(isAuto ? {} : { errorCode: '', errorMessage: '', autoRefreshError: '' }),
-      announcement: isRefresh && !isAuto ? CONFIG.copy.refreshingAnnouncement : ''
+      ...(keepVisibleData
+        ? { backgroundRefreshFailed: false }
+        : { errorCode: '', errorMessage: '', backgroundRefreshFailed: false })
     });
 
     getOverviewData()
       .then((data) => {
         const latest = store.getState();
         if (reqId !== latest.requestId) return;
+        loadInFlight = false;
+
         const totals = overallTotals(data);
         const nextStatus = totals.total === 0 ? 'empty' : 'ready';
         const reconciled = reconcileFilters(data, latest);
         const now = Date.now();
-        lastLoadCompletedAt = now;
 
         store.setState({
           status: nextStatus,
@@ -891,22 +883,21 @@ function bootstrap() {
           lastUpdated: now,
           errorCode: '',
           errorMessage: '',
-          autoRefreshError: '',
-          announcement: isRefresh && !isAuto ? CONFIG.copy.refreshedAnnouncement : '',
+          backgroundRefreshFailed: false,
           ...reconciled
         });
 
-        scheduleAutoRefresh();
+        scheduler.onLoadComplete();
       })
       .catch((err) => {
         const latest = store.getState();
         if (reqId !== latest.requestId) return;
-        lastLoadCompletedAt = Date.now();
+        loadInFlight = false;
 
-        if (isAuto && latest.data) {
+        if (isBackground && latest.data) {
           store.setState({
             isRefreshing: false,
-            autoRefreshError: CONFIG.copy.autoRefreshError
+            backgroundRefreshFailed: true
           });
         } else {
           const info = resolveErrorInfo(err);
@@ -915,12 +906,12 @@ function bootstrap() {
             isRefreshing: false,
             errorCode: info.errorCode,
             errorMessage: info.errorMessage,
-            autoRefreshError: '',
+            backgroundRefreshFailed: false,
             announcement: CONFIG.copy.errorAnnouncement
           });
         }
 
-        scheduleAutoRefresh();
+        scheduler.onLoadComplete();
       });
   }
 
@@ -957,44 +948,9 @@ function bootstrap() {
       });
   }
 
-  function handleVisibilityChange() {
-    if (typeof document === 'undefined') return;
-    if (document.hidden) {
-      clearAutoRefreshTimer();
-      return;
-    }
-
-    const state = store.getState();
-    if (!state.settingsReady || !state.settings.autoRefresh) return;
-
-    const interval = CONFIG.settingsDefaults.autoRefreshIntervalMs;
-    const elapsed = lastLoadCompletedAt > 0 ? Date.now() - lastLoadCompletedAt : 0;
-    if (elapsed >= interval) {
-      loadData({ isRefresh: true, isAuto: true });
-    } else {
-      scheduleAutoRefresh(interval - elapsed);
-    }
-  }
-
-  function handleWindowFocus() {
-    const state = store.getState();
-    if (!state.settingsReady) return;
-    if (state.isRefreshing || state.status === 'loading') return;
-    if (state.lastUpdated === null) return;
-
-    const elapsed = Date.now() - state.lastUpdated;
-    if (elapsed > CONFIG.staleAfterMs) {
-      loadData({ isRefresh: true, isAuto: Boolean(state.data) });
-    }
-  }
-
   function cleanup() {
-    clearAutoRefreshTimer();
+    scheduler.destroy();
     clearSavedBannerTimer();
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }
-    window.removeEventListener('focus', handleWindowFocus);
   }
 
   function render(state) {
@@ -1028,12 +984,11 @@ function bootstrap() {
         subtitle: viewMeta.subtitle,
         titleIcon: viewMeta.titleIcon,
         boardName: state.data?.board?.name || '',
-        isRefreshing: state.isRefreshing,
-        isLoading: state.status === 'loading' || !state.settingsReady,
+        isBackgroundRefreshing: Boolean(state.isRefreshing && state.data),
         lastUpdated: state.lastUpdated,
-        autoRefreshError: state.autoRefreshError,
-        onRefresh: () => {
-          loadData({ isRefresh: true, isAuto: false });
+        backgroundRefreshFailed: state.backgroundRefreshFailed,
+        onRetryRefresh: () => {
+          loadData({ isBackground: Boolean(store.getState().data) });
         }
       })
     );
@@ -1048,6 +1003,7 @@ function bootstrap() {
         renderSettingsPanel({
           settings: state.settings,
           saveStatus: state.settingsSaveStatus,
+          isSignedOut: state.settingsSignedOut,
           onChangeDefaultView: (nextDefaultView) => {
             persistSettings({
               ...state.settings,
@@ -1055,17 +1011,11 @@ function bootstrap() {
             });
           },
           onToggleAutoRefresh: (nextAutoRefresh) => {
-            if (!nextAutoRefresh) {
-              clearAutoRefreshTimer();
-            }
             persistSettings({
               ...state.settings,
               autoRefresh: nextAutoRefresh
             });
-            if (nextAutoRefresh) {
-              // Turning auto refresh on does not trigger an immediate refresh.
-              scheduleAutoRefresh();
-            }
+            scheduler.onAutoRefreshChange(nextAutoRefresh);
           },
           onRetrySave: () => {
             persistSettings({ ...store.getState().settings });
@@ -1080,7 +1030,7 @@ function bootstrap() {
           message: state.errorMessage,
           showRetry: state.errorCode !== ERROR_CODES.NOT_IN_TRELLO,
           onRetry: () => {
-            loadData({ isRefresh: true, isAuto: false });
+            loadData({ isBackground: false });
           }
         })
       );
@@ -1171,17 +1121,13 @@ function bootstrap() {
     });
   });
 
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-  }
-  window.addEventListener('focus', handleWindowFocus);
   window.addEventListener('pagehide', cleanup);
   window.addEventListener('unload', cleanup);
 
   store.subscribe(render);
   render(store.getState());
 
-  // Wait for settings (or 1500ms timeout) before opening the configured default view.
+  // Start settings load and data load in parallel; apply configured defaultView once ready.
   settingsStore
     .load()
     .then((loadedSettings) => {
@@ -1189,14 +1135,18 @@ function bootstrap() {
       store.setState({
         settings: loadedSettings,
         settingsReady: true,
+        settingsSignedOut: settingsStore.isSignedOut(),
         view: userNavigatedDuringStartup ? current.view : loadedSettings.defaultView
       });
-      if (loadedSettings.autoRefresh && !store.getState().isRefreshing) {
-        scheduleAutoRefresh();
+      if (loadedSettings.autoRefresh && !loadInFlight) {
+        scheduler.onLoadComplete();
       }
     })
     .catch(() => {
-      store.setState({ settingsReady: true });
+      store.setState({
+        settingsReady: true,
+        settingsSignedOut: settingsStore.isSignedOut()
+      });
     });
 
   loadData();

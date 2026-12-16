@@ -19,11 +19,10 @@ export function renderHeader({
   subtitle,
   titleIcon,
   boardName,
-  isRefreshing,
-  isLoading,
+  isBackgroundRefreshing,
   lastUpdated,
-  autoRefreshError,
-  onRefresh
+  backgroundRefreshFailed,
+  onRetryRefresh
 }) {
   const header = document.createElement('header');
   header.className = 'dashboard-header';
@@ -60,6 +59,44 @@ export function renderHeader({
     actions.appendChild(stubChip);
   }
 
+  // Status slot to the left of the board name
+  if (isBackgroundRefreshing) {
+    const updatingSpan = document.createElement('span');
+    updatingSpan.className = 'header-status-muted';
+    updatingSpan.textContent = CONFIG.copy.statusUpdating;
+    actions.appendChild(updatingSpan);
+  } else if (backgroundRefreshFailed) {
+    const errWrap = document.createElement('div');
+    errWrap.className = 'header-refresh-error';
+    errWrap.setAttribute('role', 'status');
+    errWrap.setAttribute('aria-live', 'polite');
+
+    const errText = document.createElement('span');
+    errText.textContent = CONFIG.copy.statusUpdateFailed;
+    errWrap.appendChild(errText);
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'header-retry-btn';
+    retryBtn.textContent = CONFIG.copy.retryLabel;
+    retryBtn.addEventListener('click', () => {
+      onRetryRefresh();
+    });
+    errWrap.appendChild(retryBtn);
+
+    actions.appendChild(errWrap);
+  } else if (lastUpdated) {
+    const timeText = formatUpdatedTime(lastUpdated);
+    if (timeText) {
+      const updatedSpan = document.createElement('span');
+      updatedSpan.className = 'header-updated-at';
+      updatedSpan.textContent = formatTemplate(CONFIG.copy.updatedAtLabel, {
+        time: timeText
+      });
+      actions.appendChild(updatedSpan);
+    }
+  }
+
   if (boardName) {
     const boardBadge = document.createElement('div');
     boardBadge.className = 'board-badge';
@@ -75,41 +112,6 @@ export function renderHeader({
     actions.appendChild(boardBadge);
   }
 
-  if (autoRefreshError) {
-    const errSpan = document.createElement('span');
-    errSpan.className = 'header-refresh-error';
-    errSpan.setAttribute('role', 'status');
-    errSpan.textContent = autoRefreshError;
-    actions.appendChild(errSpan);
-  } else if (lastUpdated) {
-    const timeText = formatUpdatedTime(lastUpdated);
-    if (timeText) {
-      const updatedSpan = document.createElement('span');
-      updatedSpan.className = 'header-updated-at';
-      updatedSpan.textContent = formatTemplate(CONFIG.copy.updatedAtLabel, {
-        time: timeText
-      });
-      actions.appendChild(updatedSpan);
-    }
-  }
-
-  const busy = Boolean(isRefreshing || isLoading);
-  const refreshBtn = document.createElement('button');
-  refreshBtn.type = 'button';
-  refreshBtn.className = busy ? 'refresh-btn is-spinning' : 'refresh-btn';
-  refreshBtn.setAttribute('aria-label', CONFIG.copy.refreshLabel);
-  refreshBtn.title = CONFIG.copy.refreshLabel;
-  refreshBtn.disabled = busy;
-  if (busy) {
-    refreshBtn.setAttribute('aria-busy', 'true');
-  }
-  refreshBtn.appendChild(createIcon('refresh', 'refresh-icon'));
-  refreshBtn.addEventListener('click', () => {
-    onRefresh();
-  });
-
-  actions.appendChild(refreshBtn);
   header.appendChild(actions);
-
   return header;
 }

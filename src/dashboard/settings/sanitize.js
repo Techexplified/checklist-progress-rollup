@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 
 const MAX_RAW_STRING_LENGTH = 4096;
+const SUPPORTED_VERSION = 1;
 
 function getAllowedDefaultViews() {
   return new Set(
@@ -36,8 +37,22 @@ export function sanitizeSettings(raw) {
     return defaults;
   }
 
-  const allowedViews = getAllowedDefaultViews();
   const hasOwn = Object.prototype.hasOwnProperty;
+
+  // Reject incompatible future schema versions (v > 1) or invalid non-numeric v
+  if (hasOwn.call(parsed, 'v')) {
+    const rawVersion = parsed.v;
+    if (
+      typeof rawVersion !== 'number' ||
+      !Number.isInteger(rawVersion) ||
+      rawVersion < 1 ||
+      rawVersion > SUPPORTED_VERSION
+    ) {
+      return defaults;
+    }
+  }
+
+  const allowedViews = getAllowedDefaultViews();
 
   const rawView = hasOwn.call(parsed, 'defaultView') ? parsed.defaultView : undefined;
   const defaultView =

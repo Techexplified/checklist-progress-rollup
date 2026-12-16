@@ -17,6 +17,8 @@ export const CONFIG = {
   trelloCallTimeoutMs: 20000,
   staleAfterMs: 15000,
   maxCardsNotice: 1000,
+  settingsLoadTimeoutMs: 1500,
+  settingsSaveTimeoutMs: 5000,
   settingsDefaults: {
     defaultView: 'overview',
     autoRefresh: true,
@@ -24,8 +26,7 @@ export const CONFIG = {
   },
   settingsStorage: {
     storageKey: 'cpr-settings',
-    loadTimeoutMs: 1500,
-    savedBannerMs: 2500
+    savedBannerMs: 2000
   },
   pageSize: 10,
   searchDebounceMs: 150,
@@ -108,11 +109,9 @@ export const CONFIG = {
   copy: {
     overviewTitle: 'Overview',
     overviewSubtitle: 'A consolidated view of checklist progress across this board.',
-    refreshLabel: 'Refresh',
-    refreshingAnnouncement: 'Refreshing checklist progress...',
-    refreshedAnnouncement: 'Checklist progress updated.',
     errorAnnouncement: 'Failed to load checklist progress.',
-    autoRefreshError: "Couldn't update. Try again.",
+    statusUpdating: 'Updating…',
+    statusUpdateFailed: "Couldn't update.",
     updatedAtLabel: 'Updated {time}',
     errors: {
       NOT_IN_TRELLO: 'Open this from a Trello board.',
@@ -186,7 +185,9 @@ export const CONFIG = {
       defaultViewLabel: 'Default View',
       autoRefreshTitle: 'Auto Refresh',
       autoRefreshDescription: 'Automatically update data from your Trello board.',
+      autoRefreshOffHint: 'Data updates when you open the Power-Up.',
       autoRefreshLabel: 'Auto Refresh',
+      signInNotice: 'Sign in to Trello to save your settings.',
       saved: 'Saved',
       saveError: "Couldn't save. Try again."
     },

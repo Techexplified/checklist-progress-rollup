@@ -28,10 +28,11 @@ export function createStore(initialState = {}) {
     lastUpdated: null,
     errorCode: '',
     errorMessage: '',
-    autoRefreshError: '',
+    backgroundRefreshFailed: false,
     announcement: '',
     requestId: 0,
     settingsReady: false,
+    settingsSignedOut: false,
     settings: {
       defaultView: CONFIG.settingsDefaults.defaultView,
       autoRefresh: CONFIG.settingsDefaults.autoRefresh

@@ -142,7 +142,6 @@ export function createRefreshScheduler({
     if (win && typeof win.removeEventListener === 'function') {
       win.removeEventListener('focus', handleReturn);
       win.removeEventListener('pagehide', destroy);
-      win.removeEventListener('unload', destroy);
     }
   }
 
@@ -152,7 +151,6 @@ export function createRefreshScheduler({
   if (win && typeof win.addEventListener === 'function') {
     win.addEventListener('focus', handleReturn);
     win.addEventListener('pagehide', destroy);
-    win.addEventListener('unload', destroy);
   }
 
   return {

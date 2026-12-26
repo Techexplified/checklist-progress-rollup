@@ -11,6 +11,8 @@ const ALLOWED_XML_NS = [
 
 const ALLOWED_TRELLO_SCRIPT_TAG =
   '<script src="https://p.trellocdn.com/power-up.min.js"></script>';
+const ALLOWED_PREINIT_SCRIPT_TAG =
+  '<script src="/trello-preinit.js"></script>';
 
 function collectFiles(dir, extensions) {
   const results = [];
@@ -40,8 +42,12 @@ function stripAllowedXmlNs(text) {
   return cleaned;
 }
 
-function stripAllowedTrelloScript(html) {
-  return html.split(ALLOWED_TRELLO_SCRIPT_TAG).join('');
+function stripAllowedTrelloScripts(html) {
+  return html
+    .split(ALLOWED_TRELLO_SCRIPT_TAG)
+    .join('')
+    .split(ALLOWED_PREINIT_SCRIPT_TAG)
+    .join('');
 }
 
 function hasInlineScriptTag(html) {
@@ -65,14 +71,97 @@ function isFile(filePath) {
   }
 }
 
-function scanSourceFiles() {
+function scanVercelConfig() {
   const violations = [];
+  const vercelPath = resolve(ROOT, 'vercel.json');
+  if (!isFile(vercelPath)) {
+    violations.push('vercel.json: missing configuration file');
+    return violations;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(vercelPath, 'utf8'));
+  } catch {
+    violations.push('vercel.json: invalid JSON');
+    return violations;
+  }
+
+  const headerRules = Array.isArray(parsed?.headers) ? parsed.headers : [];
+  let cspCount = 0;
+
+  for (const rule of headerRules) {
+    const headers = Array.isArray(rule?.headers) ? rule.headers : [];
+    for (const header of headers) {
+      const key = String(header?.key || '');
+      const value = String(header?.value || '');
+
+      if (/^x-frame-options$/i.test(key)) {
+        violations.push('vercel.json: X-Frame-Options must not be set');
+      }
+
+      if (/^content-security-policy$/i.test(key)) {
+        cspCount += 1;
+        const directives = new Map();
+        for (const part of value.split(';')) {
+          const trimmed = part.trim();
+          if (!trimmed) continue;
+          const tokens = trimmed.split(/\s+/);
+          const name = tokens[0].toLowerCase();
+          directives.set(name, tokens.slice(1));
+        }
+
+        if (directives.has('default-src')) {
+          violations.push('vercel.json: CSP must not contain default-src');
+        }
+        if (!directives.has('frame-ancestors')) {
+          violations.push('vercel.json: CSP is missing frame-ancestors');
+        }
+
+        const styleTokens = directives.get('style-src') || [];
+        if (!styleTokens.includes("'unsafe-inline'")) {
+          violations.push("vercel.json: CSP style-src must include 'unsafe-inline'");
+        }
+
+        const scriptTokens = directives.get('script-src') || [];
+        const allowedScriptTokens = new Set(["'self'", 'https://p.trellocdn.com']);
+        if (
+          scriptTokens.length === 0 ||
+          scriptTokens.some((tok) => !allowedScriptTokens.has(tok))
+        ) {
+          violations.push(
+            "vercel.json: CSP script-src must contain only 'self' and https://p.trellocdn.com"
+          );
+        }
+      }
+    }
+  }
+
+  if (cspCount === 0) {
+    violations.push('vercel.json: missing Content-Security-Policy header');
+  }
+
+  return violations;
+}
+
+function scanSourceFiles() {
+  const violations = [...scanVercelConfig()];
   const indexHtmlPath = resolve(ROOT, 'index.html');
   const dashboardHtmlPath = resolve(ROOT, 'dashboard.html');
   const htmlFiles = [indexHtmlPath, dashboardHtmlPath].filter(isFile);
   const srcFiles = collectFiles(resolve(ROOT, 'src'), ['.js', '.mjs', '.css', '.html', '.svg']);
   const iconFiles = collectFiles(resolve(ROOT, 'public/icons'), ['.svg']);
-  const files = [...htmlFiles, ...srcFiles, ...iconFiles];
+  const publicScriptFiles = collectFiles(resolve(ROOT, 'public'), ['.js', '.mjs', '.html']);
+  const allowedPreinitPath = resolve(ROOT, 'public/trello-preinit.js');
+
+  for (const pubFile of publicScriptFiles) {
+    if (pubFile !== allowedPreinitPath) {
+      const relPub = relative(ROOT, pubFile).replace(/\\/g, '/');
+      violations.push(`${relPub}: unexpected script/HTML file in public/`);
+    }
+  }
+
+  const files = [...htmlFiles, ...srcFiles, ...iconFiles, ...publicScriptFiles];
 
   const iconsPath = resolve(ROOT, 'src/dashboard/icons.js');
   const connectorClientPath = resolve(ROOT, 'src/connector/client.js');
@@ -91,7 +180,7 @@ function scanSourceFiles() {
 
     let cleaned = stripAllowedXmlNs(raw);
     if (isAllowedTrelloPage) {
-      cleaned = stripAllowedTrelloScript(cleaned);
+      cleaned = stripAllowedTrelloScripts(cleaned);
     }
 
     const checks = [
@@ -103,6 +192,7 @@ function scanSourceFiles() {
       { name: 'document.write', re: /\bdocument\s*\.\s*write(ln)?\b/ },
       { name: 'location.hash usage', re: /\blocation\s*\.\s*hash\b|\bhashchange\b/ },
       { name: 'history.pushState/replaceState', re: /\b(pushState|replaceState)\b/ },
+      { name: 'unload or beforeunload usage', re: /\b(?:on)?(?:before)?unload\b/i },
       { name: 'remote URL (fonts/images/scripts)', re: /https?:\/\//i }
     ];
 
@@ -157,7 +247,7 @@ function extractEntryScriptPaths(html) {
 }
 
 function scanDistFiles() {
-  const violations = [];
+  const violations = [...scanVercelConfig()];
   const distDir = resolve(ROOT, 'dist');
   const allFiles = collectFiles(distDir, null);
 
@@ -169,6 +259,7 @@ function scanDistFiles() {
   const requiredFiles = [
     'dist/index.html',
     'dist/dashboard.html',
+    'dist/trello-preinit.js',
     'dist/icons/rollup-icon-dark.svg',
     'dist/icons/rollup-icon-white.svg'
   ];
@@ -201,7 +292,7 @@ function scanDistFiles() {
 
     let cleaned = stripAllowedXmlNs(raw);
     if (isAllowedTrelloPage) {
-      cleaned = stripAllowedTrelloScript(cleaned);
+      cleaned = stripAllowedTrelloScripts(cleaned);
     }
 
     const distChecks = [
@@ -212,6 +303,7 @@ function scanDistFiles() {
       { name: 'document.write', re: /\bdocument\s*\.\s*write(ln)?\b/ },
       { name: 'location.hash usage', re: /\blocation\s*\.\s*hash\b|\bhashchange\b/ },
       { name: 'history.pushState/replaceState', re: /\b(pushState|replaceState)\b/ },
+      { name: 'unload or beforeunload usage', re: /\b(?:on)?(?:before)?unload\b/i },
       { name: 'remote URL', re: /https?:\/\//i }
     ];
 

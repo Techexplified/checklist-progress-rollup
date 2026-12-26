@@ -1122,7 +1122,6 @@ function bootstrap() {
   });
 
   window.addEventListener('pagehide', cleanup);
-  window.addEventListener('unload', cleanup);
 
   store.subscribe(render);
   render(store.getState());
